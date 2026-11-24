@@ -53,6 +53,23 @@ body {
   text-decoration: none;
 }
 
+/* 効果音のオン・オフ(戻るリンクの右) */
+.sound-btn {
+  position: fixed;
+  top: calc(6px + env(safe-area-inset-top));
+  left: calc(84px + env(safe-area-inset-left));
+  z-index: 50;
+  width: 34px;
+  height: 30px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.4);
+  font-size: 15px;
+  line-height: 30px;
+  cursor: pointer;
+}
+.sound-btn.off { opacity: 0.55; }
+
 /* ===== レース中の表示 ===== */
 #hud {
   position: fixed;
@@ -121,6 +138,17 @@ body {
 .speed small {
   margin-left: 4px;
   font-size: 0.45em;
+}
+
+/* ミニマップ(スピードの下。右手の ITEM ボタンより上に収まる大きさ) */
+.minimap {
+  position: fixed;
+  top: calc(14px + clamp(30px, 8vmin, 50px) + env(safe-area-inset-top));
+  right: calc(var(--edge) + env(safe-area-inset-right));
+  width: clamp(90px, 27vmin, 160px);
+  height: clamp(90px, 27vmin, 160px);
+  border-radius: 12px;
+  background: rgba(10, 30, 20, 0.3);
 }
 
 /* ===== 操作ボタン ===== */
@@ -398,6 +426,22 @@ body {
 }
 
 .panel .best b { color: #ff5c7a; }
+
+/* リザルト: 横に広い画面では「自分のタイム」と「全員の順位」を左右に並べる */
+.panel.finish-panel { width: min(600px, 100%); }
+.finish-rank.win { color: #ffd60a; }
+.finish-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 20px;
+  align-items: center;
+}
+.finish-body .finish-list { width: 100%; margin: 0; }
+.share-btn { margin-top: 8px; font-weight: 700; opacity: 0.9; }
+@media (max-width: 480px) {
+  .finish-body { grid-template-columns: 1fr; }
+  .finish-body .finish-list { margin-bottom: 10px; }
+}
 
 /* ===== オンライン対戦 ===== */
 .online-row { margin-top: 10px; }

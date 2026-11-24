@@ -8,6 +8,8 @@ import { LapCounter, formatTime } from './race.js';
 import { KartAI, assistSteer } from './ai.js';
 import { Net, cleanName } from './net.js';
 import { Items, ITEM_ICONS } from './items.js';
+import { Sound } from './sound.js';
+import { Minimap } from './minimap.js';
 
 // ---- 画面の準備 ----
 const canvas = document.getElementById('game');
@@ -166,6 +168,43 @@ const messageEl = $('message');
 const finishEl = $('finish');
 const lobbyEl = $('lobby');
 
+// ---- 効果音 ----
+// ブラウザは最初の操作まで音を出せないので、画面に触れた・キーを押したときに準備する
+const sound = new Sound();
+for (const type of ['pointerdown', 'touchend', 'keydown']) {
+  document.addEventListener(type, () => sound.unlock(), { capture: true });
+}
+document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
+const soundBtn = $('btn-sound');
+function renderSoundBtn() {
+  soundBtn.textContent = sound.enabled ? '🔊' : '🔇';
+  soundBtn.classList.toggle('off', !sound.enabled);
+}
+soundBtn.addEventListener('click', () => {
+  sound.setEnabled(!sound.enabled);
+  renderSoundBtn();
+  soundBtn.blur(); // Space キー(アイテム)でボタンが押されないように
+});
+renderSoundBtn();
+
+// ---- ミニマップ ----
+const minimap = new Minimap($('minimap'), track);
+const mapDots = racers.map((r) => ({
+  x: 0, z: 0, me: false,
+  color: '#' + entryColor(r.entry).toString(16).padStart(6, '0'), // カートの色
+}));
+function drawMinimap() {
+  const dots = [];
+  for (const r of active) {
+    const d = mapDots[r.entry];
+    d.x = r.kart.pos.x;
+    d.z = r.kart.pos.z;
+    d.me = r === me;
+    dots.push(d);
+  }
+  minimap.draw(dots);
+}
+
 // state: 'title'(タイトル・ロビー) / 'countdown'(スタート前) / 'race'(レース中) / 'finish'(ゴール後)
 let state = 'title';
 let raceTime = 0;    // レース開始からの時間(秒)
@@ -191,6 +230,7 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  minimap.resize();
 }
 window.addEventListener('resize', resize);
 resize();
@@ -307,13 +347,22 @@ function renderStandings() {
 }
 
 // ---- ゴールしたとき ----
+let shareText = '';
+$('btn-share').addEventListener('click', (e) => {
+  e.currentTarget.blur();
+  if (window.GameShare) window.GameShare.share(shareText);
+});
+
 function finishRace() {
   state = 'finish';
   wrongWayEl.hidden = true;
   // ゴール後はプレイヤーのカートも CPU に運転させる
   me.ai = new KartAI(kart, 'normal');
   const rank = ranking.indexOf(me) + 1;
-  $('finish-rank').textContent = `${rank}位 / ${active.length}台`;
+  const rankEl2 = $('finish-rank');
+  rankEl2.textContent = `${rank === 1 ? '🏆 ' : ''}${rank}位 / ${active.length}台`;
+  rankEl2.classList.toggle('win', rank === 1);
+  sound.finish(rank === 1);
   const total = laps.finishTime;
   const bestLap = Math.min(...laps.lapTimes);
 
@@ -333,12 +382,17 @@ function finishRace() {
     `ベスト合計 ${formatTime(newTotal ? total : oldTotal)}${newTotal ? ' <b>NEW!</b>' : ''}<br>` +
     `ベストラップ ${formatTime(newLap ? bestLap : oldLap)}${newLap ? ' <b>NEW!</b>' : ''}`;
 
+  // シェアする文
+  shareText = online
+    ? `🏎️ ターボサーキットのオンライン対戦で ${rank}位 / ${active.length}台!\nTOTAL ${formatTime(total)}`
+    : `🏎️ ターボサーキットで ${rank}位!(CPU ${CONFIG.cpu.levels[level].label})\n` +
+      `TOTAL ${formatTime(total)} / ベストラップ ${formatTime(bestLap)}`;
+
   // ボタンの文字: オンライン対戦では、次のレースを始められるのはホストだけ
-  finishListEl.hidden = !online;
   $('finish-wait').hidden = !(online && !net.isHost);
   $('btn-retry').hidden = online && !net.isHost;
   $('btn-title').textContent = !online ? 'タイトルへ' : net.isHost ? 'ロビーへ' : '退出';
-  if (online) renderStandings();
+  renderStandings();
 
   showMessage(rank === 1 ? '1st! WIN!' : 'FINISH!', 2);
   setTimeout(() => {
@@ -413,11 +467,13 @@ function updateRacers(dt) {
       sendEvent({ e: 'box', i: b });
       if (!r.kart.item) giveItem(r);
     }
+    if (b >= 0 && r === me) sound.box();
     const hit = items.hitPylon(r.kart);
     if (hit !== null) {
       items.removePylon(hit);
       sendEvent({ e: 'hit', id: hit });
       r.kart.spinOut();
+      if (r === me) sound.spin();
     }
   }
 
@@ -431,7 +487,10 @@ function updateRacers(dt) {
   updateRanking();
   if (myEvent === 'lap') {
     renderLapList();
-    showMessage(laps.lap === CONFIG.race.laps ? 'FINAL LAP' : `LAP ${laps.lap}`);
+    const final = laps.lap === CONFIG.race.laps;
+    showMessage(final ? 'FINAL LAP' : `LAP ${laps.lap}`);
+    if (final) sound.finalLap();
+    else sound.lap();
   } else if (myEvent === 'finish') {
     renderLapList();
     finishRace();
@@ -463,6 +522,7 @@ function useItem(r) {
     const id = `${r.entry}-${raceNo}-${++pylonSeq}`;
     items.addPylon(id, x, z);
     sendEvent({ e: 'pylon', id, x, z });
+    if (r === me) sound.drop();
   }
   k.item = null;
 }
@@ -484,20 +544,59 @@ function updateItemSlot() {
   itemSlotEl.className = 'item-slot' + (kart.item && kart.itemRoll <= 0 ? ' ready ' + kart.item : '');
 }
 
+// ---- 自分のカートの効果音(前のフレームと比べて、変わったときに鳴らす) ----
+const prevSfx = { drifting: false, level: 0, boost: 0, roll: 0, tick: -1 };
+let hitCool = 0; // ぶつかった音を連続で鳴らしすぎないための待ち時間
+function updateSounds(dt) {
+  const k = kart;
+  const driving = state === 'race' || state === 'countdown' || state === 'finish';
+  sound.engine(driving, Math.min(1.3, Math.abs(k.forwardSpeed) / CONFIG.kart.maxSpeed), k.boostTime > 0);
+  sound.skid(driving && k.drifting && !k.onGrass, k.drifting ? k.driftLevel : 0);
+
+  const p = prevSfx;
+  if (state === 'race') {
+    const level = k.drifting ? k.driftLevel : 0;
+    if (k.drifting && !p.drifting) sound.hop();
+    if (level > p.level) sound.driftLevel(level);
+    if (k.boostTime > p.boost + 0.05) sound.boost(); // ターボが始まった(ミニターボ・ダッシュ)
+    if (k.itemRoll > 0) {
+      const t = Math.floor(k.itemRoll * 12); // ルーレットのマークが変わるたびにカチッ
+      if (t !== p.tick) { sound.tick(); p.tick = t; }
+    } else if (p.roll > 0 && k.item) {
+      sound.itemReady();
+    }
+    hitCool -= dt;
+    const min = CONFIG.sound.wallMin;
+    if (hitCool <= 0 && (k.wallHit > min || k.bump > min)) {
+      if (k.wallHit > min) sound.wall(k.wallHit);
+      else sound.bump();
+      hitCool = 0.2;
+    }
+    p.level = level;
+  } else {
+    p.level = 0;
+  }
+  p.drifting = k.drifting;
+  p.boost = k.boostTime;
+  p.roll = k.itemRoll;
+}
+
 let standingsTimer = 0;
 function loop() {
   // 前のフレームからの経過時間。大きすぎるときは上限で切る
   const dt = Math.min(clock.getDelta(), CONFIG.maxDelta);
 
   if (state === 'countdown') {
-    // スタート前のカウントダウン(オンライン対戦)。この間は誰も動けない
+    // スタート前のカウントダウン。この間は誰も動けない
     const before = Math.ceil(countdown);
     countdown -= dt;
     if (countdown <= 0) {
       state = 'race';
       showMessage('GO!', 1);
+      sound.go();
     } else if (Math.ceil(countdown) !== before) {
       showMessage(String(Math.ceil(countdown)), 0.9);
+      sound.count();
     }
   } else if (state === 'race') {
     raceTime += dt;
@@ -510,9 +609,9 @@ function loop() {
   } else if (state === 'finish') {
     raceTime += dt;
     updateRacers(dt); // ゴール後も CPU は走り続ける
-    // オンライン対戦: あとからゴールした人を順位表に反映する
+    // あとからゴールしたカートを順位表に反映する
     standingsTimer -= dt;
-    if (online && standingsTimer <= 0) {
+    if (standingsTimer <= 0) {
       standingsTimer = 0.5;
       renderStandings();
     }
@@ -528,6 +627,8 @@ function loop() {
   }
 
   items.update(dt);
+  updateSounds(dt);
+  if (state === 'countdown' || state === 'race') drawMinimap();
 
   if (messageTimer > 0) {
     messageTimer -= dt;
@@ -539,8 +640,8 @@ function loop() {
 }
 renderer.setAnimationLoop(loop);
 
-// ---- レースを始める(最初から)。withCountdown = スタート前に 3・2・1 を出す ----
-function beginRace(withCountdown = false) {
+// ---- レースを始める(最初から)。スタート前に 3・2・1 のカウントダウンをする ----
+function beginRace() {
   for (const r of racers) {
     r.kart.placeAtStart(r.slot);
     r.laps.reset(0);
@@ -566,14 +667,11 @@ function beginRace(withCountdown = false) {
   wrongWayEl.hidden = true;
   hudEl.hidden = false;
   controlsEl.hidden = !input.autoAccel; // 画面のボタンはスマホのときだけ
-  if (withCountdown) {
-    state = 'countdown';
-    countdown = CONFIG.online.countdown;
-    showMessage(String(Math.ceil(countdown)), 0.9);
-  } else {
-    state = 'race';
-    showMessage('GO!', 1);
-  }
+  minimap.resize(); // HUD が見えるようになってから大きさを測る
+  state = 'countdown';
+  countdown = CONFIG.race.countdown;
+  showMessage(String(Math.ceil(countdown)), 0.9);
+  sound.count();
 }
 
 // ---- 操作方法の準備(ボタンを押した直後に呼ぶこと。全画面と傾きの許可はボタン操作の中でしか使えない) ----
@@ -912,7 +1010,7 @@ function startOnlineRace(msg) {
   lobbyEl.hidden = true;
   titleEl.hidden = true;
   input.mode = lastMode;
-  beginRace(true);
+  beginRace();
 }
 
 // 部屋を出てタイトルへ

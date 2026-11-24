@@ -22,6 +22,8 @@
   <canvas id="game"></canvas>
 
   <a class="back" href="../">← 一覧</a>
+  <!-- 効果音のオン・オフ -->
+  <button type="button" id="btn-sound" class="sound-btn" aria-label="効果音">🔊</button>
 
   <!-- レース中の表示 -->
   <div id="hud" hidden>
@@ -34,27 +36,33 @@
       <ol id="lap-list" class="lap-list"></ol>
     </div>
     <div class="speed"><span id="speed-val">0</span><small>km/h</small></div>
+    <!-- ミニマップ(コースと全員の位置) -->
+    <canvas id="minimap" class="minimap"></canvas>
   </div>
 
   <!-- 画面中央の短いメッセージと、逆走の警告 -->
   <div id="message" class="message" hidden></div>
   <div id="wrong-way" class="wrong-way" hidden>⚠ 逆走中</div>
 
-  <!-- ゴール画面(順位つきのリザルトは後で作り込む) -->
+  <!-- ゴール画面(リザルト): 左に自分のタイム、右に全員の順位 -->
   <div id="finish" class="overlay" hidden>
-    <div class="panel">
+    <div class="panel finish-panel">
       <h1>FINISH!</h1>
       <p id="finish-rank" class="finish-rank"></p>
-      <p class="total">TOTAL <span id="finish-total">0:00.00</span></p>
-      <ol id="finish-laps" class="finish-laps"></ol>
-      <p id="finish-best" class="best"></p>
-      <!-- オンライン対戦のときだけ: 全員の順位 -->
-      <ol id="finish-list" class="finish-list" hidden></ol>
+      <div class="finish-body">
+        <div class="finish-mine">
+          <p class="total">TOTAL <span id="finish-total">0:00.00</span></p>
+          <ol id="finish-laps" class="finish-laps"></ol>
+          <p id="finish-best" class="best"></p>
+        </div>
+        <ol id="finish-list" class="finish-list"></ol>
+      </div>
       <p id="finish-wait" class="hint wait" hidden>ホストが次のレースを始めるのを待っています</p>
       <div class="modes">
         <button type="button" id="btn-retry" class="mode">もう一度</button>
         <button type="button" id="btn-title" class="mode">タイトルへ</button>
       </div>
+      <button type="button" id="btn-share" class="link-btn share-btn">📤 結果をシェア</button>
     </div>
   </div>
 
@@ -147,6 +155,7 @@
     </div>
   </div>
 
+  <script src="../share.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
