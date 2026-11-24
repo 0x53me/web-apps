@@ -26,6 +26,7 @@
 - `kart-race/`: ターボサーキット(3Dカートレース。Three.js とオンライン対戦用の PeerJS を CDN から使う例外。詳細と進捗は `kart-race/CLAUDE.md`)
 - `purun-run/`: プルン・ラン(横スクロールアクション。js/ に分割。進捗は `purun-run/CLAUDE.md`)
 - `rope-swing/`: スイングロープ(長押しでリングにロープを掛けて振り子で飛び移る。1ファイル完結、WebAudio の簡単な効果音付き)
+- `reflect/`: リフレクト(鏡をタップして光をクリスタルに当てるパズル。ステージはステージ番号を種にした乱数で自動生成=誰でも同じ盤面。光の道を先に作ってから鏡を崩すので必ず解ける。目標手数は全パターン探索で求めた最少手数)
 - `others/`: その他ゲーム(一覧ページ `others/index.html` から開く。定番ゲームはここに置き、`catalog.js` に `section: 'others'` で足す)
   - `others/snake/`: スネークゲーム
   - `others/tetris/`: テトリス風ゲーム

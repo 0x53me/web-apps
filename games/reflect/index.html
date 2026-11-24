@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0f1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>リフレクト</title>
+<style>
+  :root {
+    --bg: #0a0f1f;
+    --fg: #e8f0ff;
+    --muted: #8d9cc4;
+    --beam: #ff4d8d;
+    --accent: #5ff2d0;
+    --gold: #ffd45c;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; overscroll-behavior: none; }
+  body {
+    touch-action: none; -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    color: var(--fg);
+  }
+  canvas { display: block; position: fixed; inset: 0; }
+  header {
+    position: fixed; left: 0; right: 0; top: 0; z-index: 2;
+    padding: calc(env(safe-area-inset-top) + 10px) 12px 0;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  }
+  header a { color: var(--muted); font-size: 14px; text-decoration: none; }
+  .stage { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 20px; }
+  .stage button {
+    width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18);
+    background: rgba(255,255,255,.05); color: var(--fg); font-size: 13px; padding: 0;
+  }
+  .stage button:disabled { opacity: .25; }
+  #moves { justify-self: end; color: var(--muted); font-size: 14px; font-weight: 700; text-align: right; line-height: 1.4; }
+  #moves b { color: var(--fg); font-size: 18px; font-variant-numeric: tabular-nums; }
+  footer {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 2;
+    padding: 0 16px calc(env(safe-area-inset-bottom) + 14px);
+    display: flex; justify-content: center; gap: 10px; align-items: center;
+  }
+  footer button, button.share {
+    font: inherit; font-size: 15px; font-weight: 700; padding: 10px 22px;
+    border: 1px solid rgba(255,255,255,.22); border-radius: 999px;
+    background: rgba(255,255,255,.06); color: var(--fg);
+  }
+  footer button:active, button.main:active, button.share:active { transform: scale(.96); }
+  #hint { position: fixed; left: 0; right: 0; z-index: 2; text-align: center; color: var(--muted); font-size: 13px; pointer-events: none; }
+  .overlay {
+    position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px; padding: 16px;
+    text-align: center; background: rgba(10,15,31,.7);
+    -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  }
+  .hidden { display: none !important; }
+  h1 { margin: 0; font-size: 44px; letter-spacing: .08em; }
+  h1 span { color: var(--beam); }
+  h2 { margin: 0; font-size: 30px; letter-spacing: .06em; }
+  .how { color: var(--muted); font-size: 15px; line-height: 1.7; max-width: 330px; margin: 0 0 6px; }
+  .how b { color: var(--fg); }
+  .stars { font-size: 44px; letter-spacing: .1em; color: var(--gold); text-shadow: 0 0 18px rgba(255,212,92,.5); }
+  .stars .off { color: rgba(255,255,255,.15); text-shadow: none; }
+  .sub { color: var(--muted); font-size: 15px; }
+  button.main {
+    font: inherit; font-size: 20px; font-weight: 800; padding: 14px 44px; margin-top: 6px;
+    border: 0; border-radius: 999px; background: var(--accent); color: #002a22;
+    box-shadow: 0 6px 24px rgba(95,242,208,.3);
+  }
+  a.back { color: var(--muted); font-size: 14px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<header>
+  <a href="../">← 一覧</a>
+  <div class="stage">
+    <button id="prevBtn" aria-label="前のステージ">◀</button>
+    <span id="stageLabel">STAGE 1</span>
+    <button id="nextBtn" aria-label="次のステージ">▶</button>
+  </div>
+  <div id="moves">手数 <b id="moveNum">0</b><br><span id="parLabel"></span></div>
+</header>
+<div id="hint"></div>
+<footer>
+  <button id="resetBtn">↺ やり直す</button>
+  <button id="helpBtn">？ 遊び方</button>
+</footer>
+
+<div id="title" class="overlay">
+  <h1>リフ<span>レクト</span></h1>
+  <p class="how">左の装置から出る光を、<b>鏡をタップして向きを変え</b>、<br>すべての <b>💎クリスタル</b> に当てよう。<br>灰色の鏡は動かせません。壁は光を止めます。<br>少ない手数でクリアすると ★ が増えます。</p>
+  <button class="main" id="startBtn">はじめる</button>
+  <a class="back" href="../">← ゲーム一覧</a>
+</div>
+
+<div id="clear" class="overlay hidden">
+  <h2 id="clearTitle">STAGE 1 クリア！</h2>
+  <div class="stars" id="clearStars"></div>
+  <div class="sub" id="clearInfo"></div>
+  <button class="main" id="goNextBtn">次のステージ</button>
+  <button class="share" id="shareBtn">📤 結果をシェア</button>
+  <a class="back" href="#" id="stayBtn">盤面を見る</a>
+</div>
+
+<script src="../share.js"></script>
+<script>
+(() => {
+  const cv = document.getElementById('c');
+  const ctx = cv.getContext('2d');
+  const $ = id => document.getElementById(id);
+  const TAU = Math.PI * 2;
+  const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // 右 下 左 上
+
+  // ---------- 保存 ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  };
+  let unlocked = Math.max(1, Number(store.get('reflect-unlocked', 1)) || 1); // 遊べる最大ステージ
+  let starMap = store.get('reflect-stars', {}) || {};                         // ステージごとの最高★
+
+  // ---------- 効果音 ----------
+  let ac = null;
+  function beep(freq, dur, type = 'sine', vol = 0.12, slide = 0, delay = 0) {
+    try {
+      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + delay;
+      o.type = type; o.frequency.setValueAtTime(freq, t0);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t0 + dur);
+      g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  const vib = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+
+  // ---------- 乱数（ステージ番号から決まる = 誰が遊んでも同じ盤面） ----------
+  function mulberry32(a) {
+    return () => {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  // 鏡で向きを変える。o=0 は「/」、o=1 は「\」
+  const reflect = (d, o) => {
+    const [dx, dy] = DIRS[d];
+    const nd = o === 0 ? [-dy, -dx] : [dy, dx];
+    return DIRS.findIndex(v => v[0] === nd[0] && v[1] === nd[1]);
+  };
+
+  // ---------- ステージ生成 ----------
+  // 1. 光の通り道を先に作る（曲がる場所に鏡を置く）
+  // 2. 通り道の上にクリスタルを置き、道以外に壁やダミーの鏡を置く
+  // 3. 動かせる鏡の向きをバラバラにする → 必ず解ける
+  function params(s) {
+    return {
+      N: Math.min(8, 4 + Math.floor((s + 1) / 3)),
+      turns: Math.min(2 + Math.floor(s * 0.6), 9),
+      gems: Math.min(1 + Math.ceil(s / 3), 5),
+      walls: s >= 3 ? Math.min(1 + Math.floor((s - 3) / 3), 5) : 0,
+      decoys: Math.min(Math.floor(s / 2), 7),
+      fixed: s >= 5 ? Math.min(1 + Math.floor((s - 5) / 4), 3) : 0,
+    };
+  }
+
+  function generate(s) {
+    const rnd = mulberry32(s * 9973 + 17);
+    const ri = n => Math.floor(rnd() * n);
+    const P = params(s), N = P.N;
+    for (let attempt = 0; attempt < 3000; attempt++) {
+      const turnsWanted = Math.max(2, P.turns - Math.floor(attempt / 600));
+      const grid = Array.from({ length: N }, () => Array(N).fill(null));
+      const visited = new Set(), key = (x, y) => x + ',' + y;
+      const srcRow = ri(N);
+      let x = 0, y = srcRow, d = 0, ok = true, turns = 0;
+      const pathCells = [];
+      const inside = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
+      visited.add(key(x, y)); pathCells.push([x, y]);
+      while (turns < turnsWanted) {
+        // まっすぐ何マスか進んでから曲がる
+        const len = ri(N - 1);
+        let good = true;
+        for (let i = 0; i < len; i++) {
+          const nx = x + DIRS[d][0], ny = y + DIRS[d][1];
+          if (!inside(nx, ny) || grid[ny][nx]) { good = false; break; }
+          x = nx; y = ny;
+          if (!visited.has(key(x, y))) { visited.add(key(x, y)); pathCells.push([x, y]); }
+        }
+        if (!good) { ok = false; break; }
+        // 今いるマスに鏡を置く（前の道筋が変わっていないかは最後に trace で確かめる）
+        if (grid[y][x]) { ok = false; break; }
+        const o = ri(2), nd = reflect(d, o);
+        const nx = x + DIRS[nd][0], ny = y + DIRS[nd][1];
+        if (!inside(nx, ny)) { ok = false; break; }
+        grid[y][x] = { t: 'm', o, sol: o };
+        d = nd; turns++;
+        x = nx; y = ny;
+        if (grid[y][x]) { ok = false; break; }
+        if (!visited.has(key(x, y))) { visited.add(key(x, y)); pathCells.push([x, y]); }
+      }
+      if (!ok) continue;
+      // 最後はまっすぐ盤の外へ
+      while (true) {
+        const nx = x + DIRS[d][0], ny = y + DIRS[d][1];
+        if (!inside(nx, ny)) break;
+        if (grid[ny][nx]) { ok = false; break; }
+        x = nx; y = ny;
+        if (!visited.has(key(x, y))) { visited.add(key(x, y)); pathCells.push([x, y]); }
+      }
+      if (!ok) continue;
+      // 鏡を置いたマスを、それより前に光がまっすぐ通っていないか最終確認
+      const sim = trace({ N, grid, srcRow }, true);
+      if (!sim.exited || sim.mirrorsHit !== turns) continue;
+      // クリスタル: 光が通る空きマスから、なるべく離して選ぶ
+      const free = [...sim.cells].map(k => k.split(',').map(Number)).filter(([a, b]) => !grid[b][a] && !(a === 0 && b === srcRow));
+      if (free.length < P.gems) continue;
+      const gems = [];
+      for (let g = 0; g < P.gems; g++) {
+        let bestC = null, bestD = -1;
+        for (let k = 0; k < 6; k++) {
+          const c = free[ri(free.length)];
+          if (gems.some(q => q[0] === c[0] && q[1] === c[1])) continue;
+          const dd = gems.length ? Math.min(...gems.map(q => Math.abs(q[0] - c[0]) + Math.abs(q[1] - c[1]))) : 0;
+          if (dd > bestD) { bestD = dd; bestC = c; }
+        }
+        if (bestC) gems.push(bestC);
+      }
+      if (gems.length < P.gems) continue;
+      for (const [a, b] of gems) grid[b][a] = { t: 'g' };
+      // 道以外のマスに壁とダミーの鏡
+      const empty = [];
+      for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) if (!grid[b][a] && !sim.cells.has(a + ',' + b)) empty.push([a, b]);
+      for (let i = 0; i < P.walls && empty.length; i++) { const [a, b] = empty.splice(ri(empty.length), 1)[0]; grid[b][a] = { t: 'w' }; }
+      for (let i = 0; i < P.decoys && empty.length; i++) { const [a, b] = empty.splice(ri(empty.length), 1)[0]; grid[b][a] = { t: 'm', o: ri(2), sol: -1 }; }
+      // 動かせない鏡（解答の向きのまま）
+      const sols = [];
+      for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) if (grid[b][a] && grid[b][a].t === 'm' && grid[b][a].sol >= 0) sols.push(grid[b][a]);
+      for (let i = 0; i < P.fixed && sols.length > 2; i++) sols.splice(ri(sols.length), 1)[0].fixed = true;
+      // バラバラにする（解けた状態から始まらないように）
+      const mirrors = [];
+      for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const c = grid[b][a]; if (c && c.t === 'm' && !c.fixed) mirrors.push(c); }
+      // 目標手数 = 本当の最少手数（全パターンを調べる）。少なすぎたら崩し直す
+      const L = { N, grid, srcRow };
+      const wantPar = Math.min(2 + Math.floor(s / 4), 6);
+      let par = 0, bestPar = -1, bestO = null;
+      for (let tries = 0; tries < 12; tries++) {
+        // 解答の鏡は7割ほど逆向きに、ダミーは適当に
+        for (const m of mirrors) m.o = m.sol >= 0 ? (rnd() < 0.7 ? 1 - m.sol : m.sol) : ri(2);
+        const mp = minMoves(L, mirrors);
+        if (mp > bestPar) { bestPar = mp; bestO = mirrors.map(m => m.o); }
+        if (mp >= wantPar) break;
+      }
+      if (bestPar < 1) continue;
+      mirrors.forEach((m, i) => { m.o = bestO[i]; });
+      par = bestPar;
+      for (const row of grid) for (const c of row) if (c && c.t === 'm') { c.o0 = c.o; c.ta = c.o === 0 ? -Math.PI / 4 : Math.PI / 4; c.a = c.ta; }
+      return { N, grid, srcRow, par };
+    }
+    return null;
+  }
+
+  // 今の向きからクリアまでの最少タップ数（鏡が多いときは、関係する鏡だけで概算）
+  function minMoves(L, mirrors) {
+    const ms = mirrors.length > 13 ? mirrors.filter(m => m.sol >= 0) : mirrors;
+    const start = ms.map(m => m.o), M = ms.length;
+    let best = Infinity;
+    for (let mask = 0; mask < (1 << M); mask++) {
+      let k = 0;
+      for (let i = 0; i < M; i++) if (mask >> i & 1) k++;
+      if (k >= best) continue;
+      for (let i = 0; i < M; i++) ms[i].o = mask >> i & 1 ? 1 - start[i] : start[i];
+      if (trace(L).allLit) best = k;
+    }
+    ms.forEach((m, i) => { m.o = start[i]; });
+    return best === Infinity ? -1 : best;
+  }
+
+  // ---------- 光の追跡 ----------
+  //   戻り値: 折れ線の点(マス座標)、当たったクリスタル、光が通ったマスなど
+  function trace(L, raw) {
+    const { N, grid, srcRow } = L;
+    let x = 0, y = srcRow, d = 0;
+    const pts = [[-0.5, srcRow + 0.5]];
+    const lit = new Set(), cells = new Set(), seen = new Set();
+    let mirrorsHit = 0, exited = false, end = null;
+    for (let step = 0; step < N * N * 8; step++) {
+      if (x < 0 || y < 0 || x >= N || y >= N) {
+        exited = true;
+        end = [x + 0.5 - DIRS[d][0] * 0.5, y + 0.5 - DIRS[d][1] * 0.5];
+        break;
+      }
+      const st = x + ',' + y + ',' + d;
+      if (seen.has(st)) { end = [x + 0.5, y + 0.5]; break; } // ループ
+      seen.add(st);
+      const c = grid[y][x];
+      cells.add(x + ',' + y);
+      if (c && c.t === 'w') { end = [x + 0.5 - DIRS[d][0] * 0.5, y + 0.5 - DIRS[d][1] * 0.5]; break; }
+      if (c && c.t === 'g') lit.add(c);
+      if (c && c.t === 'm') { d = reflect(d, c.o); pts.push([x + 0.5, y + 0.5]); mirrorsHit++; }
+      x += DIRS[d][0]; y += DIRS[d][1];
+    }
+    if (end) pts.push(end);
+    let total = 0;
+    if (!raw) for (const row of grid) for (const c of row) if (c && c.t === 'g') total++;
+    return { pts, lit, cells, mirrorsHit, exited, allLit: !raw && total > 0 && lit.size === total, total };
+  }
+
+  // ---------- 状態 ----------
+  let stage = Math.min(unlocked, Number(store.get('reflect-current', 1)) || 1);
+  let level = null, beam = null, moves = 0, cleared = false, clearT = 0, flashT = 0;
+  let parts = [];
+  const cache = {};
+  function loadStage(s) {
+    stage = s;
+    store.set('reflect-current', s);
+    level = cache[s] || (cache[s] = generate(s));
+    // 盤を最初の状態に戻す
+    for (const row of level.grid) for (const c of row) if (c && c.t === 'm') { c.o = c.o0; c.ta = c.o === 0 ? -Math.PI / 4 : Math.PI / 4; c.a = c.ta; }
+    moves = 0; cleared = false; clearT = 0; parts = [];
+    beam = trace(level);
+    updateUi();
+    layout();
+  }
+
+  function starsFor(m, par) { return m <= par ? 3 : m <= par + 3 ? 2 : 1; }
+
+  function updateUi() {
+    $('stageLabel').textContent = 'STAGE ' + stage;
+    $('prevBtn').disabled = stage <= 1;
+    $('nextBtn').disabled = stage >= unlocked;
+    $('moveNum').textContent = moves;
+    const st = starMap[stage];
+    $('parLabel').textContent = `目標 ${level.par}手` + (st ? ' ' + '★'.repeat(st) : '');
+    $('hint').textContent = `💎 ${beam.lit.size} / ${beam.total}`;
+  }
+
+  // ---------- レイアウト ----------
+  let W, H, dpr, cell, ox, oy;
+  function layout() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    if (!level) return;
+    const top = $('moves').getBoundingClientRect().bottom + 34;
+    const bottom = H - ($('resetBtn').getBoundingClientRect().height + 30) - 10;
+    const N = level.N;
+    // 左に光源ぶん（0.8マス）、右に出口ぶん（0.4マス）を空ける
+    cell = Math.floor(Math.min((W - 24) / (N + 1.2), (bottom - top) / (N + 0.4)));
+    ox = Math.round((W - cell * N) / 2 + cell * 0.4);
+    oy = Math.round(top + (bottom - top - cell * N) / 2);
+    $('hint').style.top = (oy - 26) + 'px';
+  }
+  window.addEventListener('resize', layout);
+
+  // ---------- 入力 ----------
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (!level || cleared || !$('title').classList.contains('hidden')) return;
+    const gx = Math.floor((e.clientX - ox) / cell), gy = Math.floor((e.clientY - oy) / cell);
+    if (gx < 0 || gy < 0 || gx >= level.N || gy >= level.N) return;
+    const c = level.grid[gy][gx];
+    if (!c || c.t !== 'm') return;
+    if (c.fixed) { beep(140, 0.08, 'square', 0.05); vib(20); c.shake = 1; return; }
+    c.o ^= 1; c.ta += Math.PI / 2;
+    moves++;
+    beep(600 + (c.o ? 120 : 0), 0.06, 'triangle', 0.1);
+    vib(6);
+    const before = beam.lit.size;
+    beam = trace(level);
+    if (beam.lit.size > before) beep(900, 0.12, 'sine', 0.08, 300);
+    updateUi();
+    if (beam.allLit) win();
+  });
+
+  function win() {
+    cleared = true; clearT = 0; flashT = 1;
+    const st = starsFor(moves, level.par);
+    const prev = starMap[stage] || 0;
+    if (st > prev) { starMap[stage] = st; store.set('reflect-stars', starMap); }
+    if (stage + 1 > unlocked) { unlocked = stage + 1; store.set('reflect-unlocked', unlocked); store.set('reflect-best', stage); }
+    [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.18, 'triangle', 0.1, 0, i * 0.09));
+    vib([20, 30, 40]);
+    for (const row of level.grid) for (const c of row) if (c && c.t === 'g') c.pop = 1;
+    setTimeout(() => {
+      $('clearTitle').textContent = `STAGE ${stage} クリア！`;
+      $('clearStars').innerHTML = '★'.repeat(st) + `<span class="off">${'★'.repeat(3 - st)}</span>`;
+      $('clearInfo').textContent = `${moves}手 (目標 ${level.par}手)`;
+      shareText = `🔦 リフレクト STAGE ${stage} を ${moves}手でクリア！ ${'★'.repeat(st)}${'☆'.repeat(3 - st)}`;
+      $('clear').classList.remove('hidden');
+      updateUi();
+    }, 900);
+  }
+
+  let shareText = '';
+  $('shareBtn').addEventListener('click', e => { e.currentTarget.blur(); GameShare.share(shareText); });
+  $('goNextBtn').addEventListener('click', () => { $('clear').classList.add('hidden'); loadStage(stage + 1); });
+  $('stayBtn').addEventListener('click', e => { e.preventDefault(); $('clear').classList.add('hidden'); });
+  $('resetBtn').addEventListener('click', () => { $('clear').classList.add('hidden'); loadStage(stage); });
+  $('prevBtn').addEventListener('click', () => { if (stage > 1) { $('clear').classList.add('hidden'); loadStage(stage - 1); } });
+  $('nextBtn').addEventListener('click', () => { if (stage < unlocked) { $('clear').classList.add('hidden'); loadStage(stage + 1); } });
+  $('helpBtn').addEventListener('click', () => { $('startBtn').textContent = 'もどる'; $('title').classList.remove('hidden'); });
+  $('startBtn').addEventListener('click', () => { $('title').classList.add('hidden'); beep(440, 0.1, 'triangle', 0.08, 220); });
+  window.addEventListener('keydown', e => {
+    if ((e.code === 'Space' || e.code === 'Enter') && !$('title').classList.contains('hidden')) { e.preventDefault(); $('startBtn').click(); }
+    else if (e.code === 'Enter' && !$('clear').classList.contains('hidden')) $('goNextBtn').click();
+    else if (e.key === 'r' || e.key === 'R') $('resetBtn').click();
+  });
+
+  // ---------- 描画 ----------
+  const gx = x => ox + x * cell, gy = y => oy + y * cell;
+
+  function drawGem(x, y, r, on, now, pop) {
+    const k = 1 + (pop || 0) * 0.35;
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+    if (on) { ctx.shadowColor = '#5ff2d0'; ctx.shadowBlur = r * 1.4; }
+    ctx.fillStyle = on ? '#5ff2d0' : 'rgba(95,242,208,.18)';
+    ctx.strokeStyle = on ? '#d9fff6' : 'rgba(95,242,208,.55)'; ctx.lineWidth = Math.max(1.5, r * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(0, -r); ctx.lineTo(r * 0.75, -r * 0.25); ctx.lineTo(0, r); ctx.lineTo(-r * 0.75, -r * 0.25); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.moveTo(-r * 0.75, -r * 0.25); ctx.lineTo(r * 0.75, -r * 0.25); ctx.moveTo(0, -r); ctx.lineTo(0, r); ctx.stroke();
+    if (on) {
+      ctx.globalAlpha = 0.5 + 0.5 * Math.sin(now / 150);
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-r * 0.25, -r * 0.45, r * 0.1, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30); last = now;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#0a0f1f'; ctx.fillRect(0, 0, W, H);
+    if (!level) { requestAnimationFrame(frame); return; }
+    const N = level.N;
+    flashT = Math.max(0, flashT - dt * 1.5);
+
+    // 盤
+    ctx.fillStyle = 'rgba(120,150,255,.05)';
+    ctx.fillRect(gx(0), gy(0), cell * N, cell * N);
+    ctx.strokeStyle = 'rgba(120,150,255,.13)'; ctx.lineWidth = 1;
+    for (let i = 0; i <= N; i++) {
+      ctx.beginPath(); ctx.moveTo(gx(i) + 0.5, gy(0)); ctx.lineTo(gx(i) + 0.5, gy(N)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(gx(0), gy(i) + 0.5); ctx.lineTo(gx(N), gy(i) + 0.5); ctx.stroke();
+    }
+
+    // 光（太い光・細い芯・流れる粒）
+    const pts = beam.pts.map(([x, y]) => [gx(x), gy(y)]);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const pathLine = () => { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); };
+    const glow = cleared ? '#5ff2d0' : '#ff4d8d';
+    ctx.shadowColor = glow; ctx.shadowBlur = cell * 0.35;
+    ctx.strokeStyle = cleared ? 'rgba(95,242,208,.45)' : 'rgba(255,77,141,.45)'; ctx.lineWidth = cell * 0.16 * (1 + flashT);
+    pathLine(); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, cell * 0.04);
+    pathLine(); ctx.stroke();
+    ctx.setLineDash([cell * 0.08, cell * 0.32]); ctx.lineDashOffset = -now / 1000 * cell * 2.2;
+    ctx.strokeStyle = cleared ? '#c6fff1' : '#ffd0e2'; ctx.lineWidth = Math.max(3, cell * 0.08);
+    pathLine(); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 光源
+    const sx = gx(-0.5), sy = gy(level.srcRow + 0.5);
+    ctx.fillStyle = '#2a3358'; ctx.strokeStyle = '#ff4d8d'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(sx - cell * 0.38, sy - cell * 0.26, cell * 0.5, cell * 0.52, cell * 0.1) : ctx.rect(sx - cell * 0.38, sy - cell * 0.26, cell * 0.5, cell * 0.52);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ff4d8d'; ctx.shadowColor = '#ff4d8d'; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(sx + cell * 0.12, sy, cell * 0.09, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+
+    // マスの中身
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const c = level.grid[y][x];
+      if (!c) continue;
+      const cx = gx(x + 0.5), cy = gy(y + 0.5);
+      if (c.t === 'w') {
+        ctx.fillStyle = '#39405e';
+        ctx.fillRect(gx(x) + cell * 0.08, gy(y) + cell * 0.08, cell * 0.84, cell * 0.84);
+        ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(gx(x) + cell * 0.08, cy); ctx.lineTo(gx(x) + cell * 0.92, cy);
+        ctx.moveTo(cx, gy(y) + cell * 0.08); ctx.lineTo(cx, cy); ctx.stroke();
+      } else if (c.t === 'g') {
+        if (c.pop) c.pop = Math.max(0, c.pop - dt * 2);
+        drawGem(cx, cy, cell * 0.3, beam.lit.has(c), now, c.pop);
+      } else if (c.t === 'm') {
+        c.a += (c.ta - c.a) * Math.min(1, dt * 18);
+        if (c.shake) c.shake = Math.max(0, c.shake - dt * 4);
+        const sh = c.shake ? Math.sin(c.shake * 40) * cell * 0.04 : 0;
+        // 台座
+        ctx.fillStyle = c.fixed ? 'rgba(255,255,255,.04)' : 'rgba(120,150,255,.1)';
+        ctx.beginPath(); ctx.arc(cx + sh, cy, cell * 0.36, 0, TAU); ctx.fill();
+        if (c.fixed) {
+          ctx.fillStyle = 'rgba(255,255,255,.35)';
+          for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.beginPath(); ctx.arc(cx + a * cell * 0.33, cy + b * cell * 0.33, cell * 0.035, 0, TAU); ctx.fill(); }
+        }
+        // 鏡
+        ctx.save(); ctx.translate(cx + sh, cy); ctx.rotate(c.a);
+        const len = cell * 0.4, th = Math.max(4, cell * 0.09);
+        ctx.fillStyle = c.fixed ? '#7c84a3' : '#bfe8ff';
+        ctx.shadowColor = c.fixed ? 'transparent' : 'rgba(191,232,255,.6)'; ctx.shadowBlur = c.fixed ? 0 : 8;
+        ctx.fillRect(-len, -th / 2, len * 2, th);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = c.fixed ? '#4a5070' : '#3d6b8f';
+        ctx.fillRect(-len, th / 2 - th * 0.35, len * 2, th * 0.35);
+        ctx.restore();
+      }
+    }
+
+    // クリア時の粒
+    if (cleared && clearT < 0.05) {
+      for (const row of level.grid) for (const c of row) if (c && c.t === 'g') {
+        const [x, y] = (() => { for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) if (level.grid[yy][xx] === c) return [xx, yy]; })();
+        for (let i = 0; i < 14; i++) {
+          const a = Math.random() * TAU, s = (0.8 + Math.random() * 2.5) * cell;
+          parts.push({ x: gx(x + 0.5), y: gy(y + 0.5), vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: 1 });
+        }
+      }
+    }
+    if (cleared) clearT += dt;
+    for (const q of parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.94; q.vy *= 0.94; q.l -= dt * 1.2; }
+    parts = parts.filter(q => q.l > 0);
+    ctx.fillStyle = '#5ff2d0';
+    for (const q of parts) { ctx.globalAlpha = Math.max(0, q.l); ctx.beginPath(); ctx.arc(q.x, q.y, cell * 0.04, 0, TAU); ctx.fill(); }
+    ctx.globalAlpha = 1;
+
+    requestAnimationFrame(frame);
+  }
+
+  layout();
+  loadStage(stage);
+  if (unlocked > 1) $('startBtn').textContent = `STAGE ${stage} から`;
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -236,6 +236,43 @@ const GAMES = [
     },
   },
   {
+    section: 'main', path: 'reflect/', icon: '🔦', name: 'リフレクト',
+    desc: '鏡をタップして向きを変え、光をすべてのクリスタルに当てる。ステージは無限に続くパズル',
+    tags: ['パズル', 'じっくり'],
+    best: () => { const n = _num('reflect-best'); return n > 0 ? `STAGE ${n}` : null; },
+    thumb(c, w, h) {
+      c.fillStyle = '#0a0f1f'; c.fillRect(0, 0, w, h);
+      const S = 44, N = 5, x0 = 70, y0 = 10;
+      c.fillStyle = 'rgba(120,150,255,.06)'; c.fillRect(x0, y0, S * N, S * N);
+      c.strokeStyle = 'rgba(120,150,255,.15)'; c.lineWidth = 1;
+      for (let i = 0; i <= N; i++) {
+        c.beginPath(); c.moveTo(x0 + i * S, y0); c.lineTo(x0 + i * S, y0 + S * N); c.stroke();
+        c.beginPath(); c.moveTo(x0, y0 + i * S); c.lineTo(x0 + S * N, y0 + i * S); c.stroke();
+      }
+      const P = (x, y) => [x0 + (x + 0.5) * S, y0 + (y + 0.5) * S];
+      const path = [[-1.2, 1], [3, 1], [3, 3], [0, 3], [0, 5.3]].map(([x, y]) => P(x, y));
+      c.lineJoin = 'round'; c.lineCap = 'round';
+      c.shadowColor = '#ff4d8d'; c.shadowBlur = 14; c.strokeStyle = 'rgba(255,77,141,.5)'; c.lineWidth = 8;
+      c.beginPath(); path.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
+      c.shadowBlur = 0; c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
+      c.fillStyle = '#2a3358'; c.strokeStyle = '#ff4d8d'; c.lineWidth = 2;
+      c.fillRect(x0 - 40, y0 + 1.2 * S, 26, 26); c.strokeRect(x0 - 40, y0 + 1.2 * S, 26, 26);
+      for (const [x, y, a] of [[3, 1, 1], [3, 3, -1], [0, 3, 1], [1, 0, -1], [4, 4, 1]]) {
+        const [cx, cy] = P(x, y);
+        c.save(); c.translate(cx, cy); c.rotate(a * Math.PI / 4);
+        c.fillStyle = '#bfe8ff'; c.fillRect(-17, -3, 34, 6); c.restore();
+      }
+      for (const [x, y, on] of [[1, 1, 1], [2, 3, 1], [4, 2, 0]]) {
+        const [cx, cy] = P(x, y), r = 12;
+        if (on) { c.shadowColor = '#5ff2d0'; c.shadowBlur = 14; }
+        c.fillStyle = on ? '#5ff2d0' : 'rgba(95,242,208,.2)';
+        c.beginPath(); c.moveTo(cx, cy - r); c.lineTo(cx + r * 0.75, cy - r * 0.25); c.lineTo(cx, cy + r); c.lineTo(cx - r * 0.75, cy - r * 0.25); c.closePath(); c.fill();
+        c.shadowBlur = 0;
+      }
+      c.fillStyle = '#39405e'; c.fillRect(x0 + 1 * S + 5, y0 + 4 * S + 5, S - 10, S - 10);
+    },
+  },
+  {
     section: 'others', path: 'others/snake/', icon: '🐍', name: 'スネークゲーム',
     desc: 'エサを食べて長くなろう。壁と自分の体に注意。',
     tags: ['アクション', '定番'],
