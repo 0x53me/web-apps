@@ -202,6 +202,40 @@ const GAMES = [
     },
   },
   {
+    section: 'main', path: 'rope-swing/', icon: '🪢', name: 'スイングロープ',
+    desc: '押している間ロープでリングにぶら下がり、離して飛び移る。海に落ちずにどこまで進める？',
+    tags: ['ワンタップ', '物理', 'エンドレス'],
+    best: () => { const n = _num('rope-swing-best'); return n > 0 ? `BEST ${n}pt` : null; },
+    thumb(c, w, h) {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#2a1f4a'); g.addColorStop(0.5, '#7b3f7a'); g.addColorStop(0.85, '#ff8a5c'); g.addColorStop(1, '#ffc56b');
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      _bgStars(c, w, 90, 16);
+      c.fillStyle = 'rgba(255,230,150,.9)'; c.beginPath(); c.arc(240, 196, 34, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#5e3466'; c.beginPath(); c.moveTo(0, 206);
+      for (let x = 0; x <= w; x += 10) c.lineTo(x, 186 + Math.sin(x * 0.03) * 10);
+      c.lineTo(w, 206); c.fill();
+      c.fillStyle = '#2b5f9e'; c.fillRect(0, 204, w, h - 204);
+      c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2;
+      c.beginPath(); for (let x = 0; x <= w; x += 8) c.lineTo(x, 204 + Math.sin(x * 0.08) * 2); c.stroke();
+      // 振り子の軌跡
+      const ax = 120, ay = 50, L = 110;
+      c.strokeStyle = 'rgba(255,255,255,.25)'; c.setLineDash([5, 7]);
+      c.beginPath(); c.arc(ax, ay, L, 0.5, 2.4); c.stroke(); c.setLineDash([]);
+      for (const [x, y] of [[ax, ay], [250, 70]]) {
+        c.strokeStyle = '#ffcf4d'; c.lineWidth = 5; c.beginPath(); c.arc(x, y, 10, 0, Math.PI * 2); c.stroke();
+      }
+      const a = 0.7, px = ax + Math.cos(a) * L, py = ay + Math.sin(a) * L;
+      c.strokeStyle = '#f4e1c1'; c.lineWidth = 3; c.beginPath(); c.moveTo(ax, ay); c.lineTo(px, py); c.stroke();
+      c.strokeStyle = '#4dd6ff'; c.lineWidth = 4; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(px, py + 4); c.quadraticCurveTo(px - 14, py + 14, px - 24, py + 12); c.stroke(); c.lineCap = 'butt';
+      c.fillStyle = '#ff7a59'; c.beginPath(); c.arc(px, py, 14, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(px + 5, py - 3, 4.5, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#2a1f4a'; c.beginPath(); c.arc(px + 6.5, py - 3, 2.2, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffcf4d'; _star(c, 214, 140, 12); c.fill();
+    },
+  },
+  {
     section: 'others', path: 'others/snake/', icon: '🐍', name: 'スネークゲーム',
     desc: 'エサを食べて長くなろう。壁と自分の体に注意。',
     tags: ['アクション', '定番'],
@@ -308,7 +342,7 @@ const GAMES = [
 ];
 
 // タグの表示順（ここにないタグは後ろに並ぶ）
-const TAG_ORDER = ['ワンタップ', '反射神経', 'タイミング', 'アクション', '横スクロール', 'レース', '3D', 'パズル', 'じっくり', 'エンドレス', '定番'];
+const TAG_ORDER = ['ワンタップ', '反射神経', 'タイミング', '物理', 'アクション', '横スクロール', 'レース', '3D', 'パズル', 'じっくり', 'エンドレス', '定番'];
 
 // ---------- 一覧の描画 ----------
 //   root:    このページから games/ への相対パス（トップは ''、others は '../'）

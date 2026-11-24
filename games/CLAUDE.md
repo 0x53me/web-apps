@@ -25,6 +25,7 @@
 - `tsumiage/`: ツミアゲ(タップでブロックを落として積み上げる)
 - `kart-race/`: ターボサーキット(3Dカートレース。Three.js とオンライン対戦用の PeerJS を CDN から使う例外。詳細と進捗は `kart-race/CLAUDE.md`)
 - `purun-run/`: プルン・ラン(横スクロールアクション。js/ に分割。進捗は `purun-run/CLAUDE.md`)
+- `rope-swing/`: スイングロープ(長押しでリングにロープを掛けて振り子で飛び移る。1ファイル完結、WebAudio の簡単な効果音付き)
 - `others/`: その他ゲーム(一覧ページ `others/index.html` から開く。定番ゲームはここに置き、`catalog.js` に `section: 'others'` で足す)
   - `others/snake/`: スネークゲーム
   - `others/tetris/`: テトリス風ゲーム
