@@ -105,7 +105,8 @@ export function aggregate(records, opts) {
     if (r.kind !== 'music') {
       if (r.show) {
         let s = showMap.get(r.show);
-        if (!s) { s = { name: r.show, plays: 0, ms: 0, episodes: new Set(), video: false }; showMap.set(r.show, s); }
+        if (!s) { s = { name: r.show, plays: 0, ms: 0, episodes: new Set(), video: false, episodeId: null }; showMap.set(r.show, s); }
+        if (!s.episodeId && r.episodeId) s.episodeId = r.episodeId; // 番組の画像を取るための代表エピソード
         s.plays += p; s.ms += r.ms;
         if (r.episode) s.episodes.add(r.episode);
         if (r.kind === 'video') s.video = true;
@@ -132,12 +133,22 @@ export function aggregate(records, opts) {
       // 同じ名前のアルバム（例「Greatest Hits」）を別物として扱うため、アーティスト名と組み合わせる
       const key = (r.artist || '') + '\u0000' + r.album;
       let al = albumMap.get(key);
-      if (!al) { al = { name: r.album, artist: r.artist, plays: 0, ms: 0 }; albumMap.set(key, al); }
+      if (!al) { al = { name: r.album, artist: r.artist, plays: 0, ms: 0, trackId: null }; albumMap.set(key, al); }
+      if (!al.trackId && r.trackId) al.trackId = r.trackId; // アルバムのジャケ写は、収録曲のジャケ写で取る
       al.plays += p; al.ms += r.ms;
     }
   }
 
   const hasData = firstDate !== Infinity;
+
+  // アーティストの画像の代わりに使う「その人のいちばん聴いた曲」を決める
+  // （履歴データにはアーティストIDが無く、写真を直接取れないため）
+  const bestTrack = new Map(); // アーティスト名 → 曲
+  for (const t of trackMap.values()) {
+    const b = bestTrack.get(t.artist);
+    if (!b || t.plays > b.plays || (t.plays === b.plays && t.ms > b.ms)) bestTrack.set(t.artist, t);
+  }
+  for (const a of artistMap.values()) a.trackId = bestTrack.get(a.name)?.id ?? null;
 
   // 絞り込み中のアーティストの「全体の中での位置づけ」
   let artistFocus = null;
@@ -150,6 +161,7 @@ export function aggregate(records, opts) {
       rank: idx >= 0 ? idx + 1 : null,   // 再生回数での順位（この期間）
       totalArtists: ranked.length,
       share: periodTotalMs > 0 ? totalMs / periodTotalMs : 0, // 総再生時間に占める割合
+      trackId: bestTrack.get(artistFilter)?.id ?? null,       // 写真の代わりに使う曲
     };
     uniqueArtists = me && me.plays > 0 ? 1 : 0;
   }
@@ -171,7 +183,7 @@ export function aggregate(records, opts) {
       artists: [...artistMap.values()],
       albums: [...albumMap.values()],
       // Set は表示に要らないので、エピソード数（数値）に変えて返す
-      shows: [...showMap.values()].map(s => ({ name: s.name, plays: s.plays, ms: s.ms, episodes: s.episodes.size, video: s.video })),
+      shows: [...showMap.values()].map(s => ({ name: s.name, plays: s.plays, ms: s.ms, episodes: s.episodes.size, video: s.video, episodeId: s.episodeId })),
     },
     timeline: {
       monthly: hasData ? fillMonths(monthMap, firstDate, lastDate) : [],

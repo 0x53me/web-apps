@@ -276,6 +276,65 @@ main > *, #dashboard > *, .two-col > * { min-width: 0; }
 }
 .chip-clear:hover { background: color-mix(in srgb, var(--accent-text) 30%, transparent); }
 
+/* ON/OFF スイッチ：本物の checkbox は見えなくして、横の「つまみ」の見た目で表す */
+.switch { cursor: pointer; user-select: none; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch-track {
+  position: relative;
+  width: 38px; height: 22px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--border);
+  transition: background 0.15s;
+}
+.switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s;
+}
+.switch input:checked + .switch-track { background: var(--accent); }
+.switch input:checked + .switch-track::after { transform: translateX(16px); }
+.switch input:focus-visible + .switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch-note { font-size: 0.72rem; color: var(--muted); }
+
+/* ジャケ写の枠（画像が来るまでは頭文字を表示） */
+.art {
+  width: 40px; height: 40px;
+  flex: none;
+  border-radius: 6px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.art.is-round { border-radius: 50%; }
+.art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rank-item.has-art { grid-template-columns: 2em 40px 1fr auto; } /* 順位 | 画像 | 曲名 | 値 */
+
+/* ジャケ写 ON の確認ダイアログ */
+.dialog {
+  width: min(440px, calc(100% - 32px));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  background: var(--surface);
+  color: var(--text);
+}
+.dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+.dialog h2 { margin-bottom: 8px; }
+.dialog p { margin: 0 0 8px; font-size: 0.9rem; }
+.dialog ul { margin: 0 0 12px; padding-left: 1.2em; font-size: 0.88rem; }
+.dialog li { margin-bottom: 4px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
 /* アーティストの見出しカード */
 .artist-card { display: flex; align-items: center; gap: 16px; }
 .artist-avatar {
@@ -290,6 +349,7 @@ main > *, #dashboard > *, .two-col > * { min-width: 0; }
   font-weight: 700;
   overflow: hidden;
 }
+.artist-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .artist-body { min-width: 0; }
 .artist-label { margin: 0; font-size: 0.75rem; color: var(--muted); }
 .artist-name { margin: 0 0 6px; font-size: 1.4rem; overflow-wrap: anywhere; }

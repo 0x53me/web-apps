@@ -11,6 +11,7 @@ import {
   renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap, renderArtistCard,
   renderBehaviorStats, renderHBar, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
 } from './charts.js';
+import { isArtworkEnabled, setArtworkEnabled, hydrateArtwork } from './artwork.js';
 
 // Chart.js 全体の見た目をページの色に合わせる
 applyChartTheme();
@@ -78,6 +79,8 @@ const el = {
   artistChipName: $('artist-chip-name'),
   artistClear: $('artist-clear'),
   artistCard: $('artist-card'),
+  artworkToggle: $('artwork-toggle'),
+  artworkDialog: $('artwork-dialog'),
 };
 
 // ---------- ファイルの受け取り ----------
@@ -303,6 +306,33 @@ el.ranking.addEventListener('click', (e) => {
   el.dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
+// ---------- ジャケ写のスイッチ ----------
+
+el.artworkToggle.addEventListener('change', () => {
+  if (el.artworkToggle.checked) {
+    // ON にする前に、何を送るのか説明して確認する。確認が取れるまではスイッチを OFF に戻しておく
+    el.artworkToggle.checked = false;
+    el.artworkDialog.showModal();
+  } else {
+    setArtworkEnabled(false);
+    if (state.result) render(); // 画像を消して頭文字に戻す
+  }
+});
+
+// ダイアログのボタン → 押したボタンの data-close の値を返して閉じる
+el.artworkDialog.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-close]');
+  if (btn) el.artworkDialog.close(btn.dataset.close);
+});
+// 閉じたとき（Esc キーで閉じた場合も含む）。「ON にする」を押したときだけ有効にする
+el.artworkDialog.addEventListener('close', () => {
+  if (el.artworkDialog.returnValue !== 'ok') return;
+  el.artworkDialog.returnValue = '';
+  setArtworkEnabled(true);
+  el.artworkToggle.checked = true;
+  if (state.result) render();
+});
+
 // ---------- 設定の変更 ----------
 
 // しきい値：入力のたびに再集計すると重いので、打ち終わって 300ms 待ってから反映（debounce）
@@ -358,6 +388,7 @@ function render() {
   el.artistCard.hidden = !res.artistFocus;
   if (res.artistFocus) {
     renderArtistCard(el.artistCard, res.artistFocus, state.artists.firstListen.get(res.artistFocus.name));
+    hydrateArtwork(el.artistCard);
   }
   renderSummary(el.summary, res.summary, state.thresholdSec);
   drawRanking();
@@ -369,7 +400,8 @@ function render() {
   const showPodcast = state.hasShows && state.artist === null;
   el.podcastSection.hidden = !showPodcast;
   if (showPodcast) {
-    renderRanking(el.podcastRanking, res.rankings, { type: 'shows', metric: 'ms', count: 20 });
+    renderRanking(el.podcastRanking, res.rankings, { type: 'shows', metric: 'ms', count: 20, art: isArtworkEnabled() });
+    hydrateArtwork(el.podcastRanking);
   }
 
   if (typeof Chart === 'undefined') return; // Chart.js が無いときは drawTimeline でメッセージ済み
@@ -383,7 +415,9 @@ function render() {
 }
 
 function drawRanking() {
-  if (state.result) renderRanking(el.ranking, state.result.rankings, state.rank);
+  if (!state.result) return;
+  renderRanking(el.ranking, state.result.rankings, { ...state.rank, art: isArtworkEnabled() });
+  hydrateArtwork(el.ranking); // ON のときだけ、表示中の行のジャケ写を取りに行く
 }
 
 function drawTimeline() {

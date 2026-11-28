@@ -143,9 +143,33 @@ export function renderRanking(listEl, rankings, view) {
       ? `<strong>${playsText}</strong><small>${timeText}</small>`
       : `<strong>${timeText}</strong><small>${playsText}</small>`; // 数値だけなので innerHTML で安全
 
-    li.append(rank, body, value);
+    if (view.art) {
+      // ジャケ写の枠。最初は頭文字を出し、artwork.js が画像に差し替える
+      li.classList.add('has-art');
+      const art = artSlot(item.name, view.type === 'shows' ? 'episode' : 'track',
+        view.type === 'tracks' ? item.id : view.type === 'shows' ? item.episodeId : item.trackId);
+      if (view.type === 'artists') art.classList.add('is-round'); // アーティストは丸く
+      li.append(rank, art, body, value);
+    } else {
+      li.append(rank, body, value);
+    }
     listEl.append(li);
   }
+}
+
+/**
+ * ジャケ写を入れる枠を作る。中身は頭文字（画像が取れるまでの仮表示・取れなかったときの代わり）
+ * @param {string} name  頭文字を取る名前
+ * @param {'track'|'episode'} kind
+ * @param {string|null} id  画像を取るためのID（無ければ頭文字のまま）
+ */
+export function artSlot(name, kind, id) {
+  const slot = document.createElement('span');
+  slot.className = 'art';
+  slot.setAttribute('aria-hidden', 'true');
+  slot.textContent = [...(name || '?')][0];
+  if (id) { slot.dataset.artKind = kind; slot.dataset.artId = id; }
+  return slot;
 }
 
 /** ミリ秒 → 「12時間34分」「34分」 */
@@ -401,9 +425,9 @@ export function renderArtistCard(cardEl, focus, firstListen) {
   ];
 
   // アーティスト名はユーザー由来なので textContent で入れる
-  const avatar = document.createElement('div');
-  avatar.className = 'artist-avatar';
-  avatar.textContent = [...focus.name][0] || '?'; // 頭文字（段階8で写真に置き換えられるようにしておく）
+  // 頭文字のアイコン。ジャケ写が ON なら、いちばん聴いた曲のジャケ写に差し替わる
+  const avatar = artSlot(focus.name, 'track', focus.trackId);
+  avatar.classList.add('artist-avatar');
 
   const name = document.createElement('h2');
   name.className = 'artist-name';
