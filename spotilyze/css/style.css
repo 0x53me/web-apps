@@ -15,9 +15,10 @@
   --text: #16181d;
   --muted: #5d6573;
   --border: #e3e6ec;
-  --accent: #14a36b;        /* アクセント色（ボタンなど） */
-  --accent-strong: #0e8a59;
-  --accent-text: #ffffff;
+  --accent: #1ed760;        /* アクセント色（ボタンなど）。Spotify の緑 */
+  --accent-strong: #1db954; /* ボタンにマウスを乗せたとき */
+  --accent-text: #000000;   /* アクセント色の上の文字。明るい緑の上は白より黒のほうが読みやすい */
+  --accent-ink: #117a37;    /* 白い背景に「文字」として緑を使うとき。#1ed760 のままだと薄くて読みにくいので濃くする */
   --ok: #0e8a59;
   --ng: #d03b3b;
   --tooltip-bg: #16181d;
@@ -26,11 +27,11 @@
   --radius: 14px;
 
   /* グラフの色（種別ごと）。JS（charts.js）からもこの値を読む。
-     色覚の違いがあっても見分けやすいよう検証済みの組み合わせ（青・オレンジ・水色） */
-  --chart-1: #2a78d6;  /* 楽曲 */
+     楽曲は Spotify の緑。ほかの種別は緑と見分けやすいオレンジ・青にする */
+  --chart-1: #1ed760;  /* 楽曲 */
   --chart-2: #eb6834;  /* ポッドキャスト */
-  --chart-3: #1baf7a;  /* 動画 */
-  --heat: #2a78d6;     /* ヒートマップの「多い」側の色（1色の濃淡で量を表す） */
+  --chart-3: #2a78d6;  /* 動画 */
+  --heat: #1ed760;     /* ヒートマップの「多い」側の色（1色の濃淡で量を表す） */
 }
 
 /* ---------- 色などの変数（ダーク）：OS の設定がダークのとき ---------- */
@@ -43,18 +44,19 @@
     --text: #eceef2;
     --muted: #9aa3b2;
     --border: #2a2f38;
-    --accent: #2fd48a;
-    --accent-strong: #5ae0a3;
-    --accent-text: #08170f;
+    --accent: #1ed760;
+    --accent-strong: #3be477;
+    --accent-text: #000000;
+    --accent-ink: #1ed760; /* 暗い背景なら、そのままの緑で十分読める */
     --ok: #2fd48a;
     --ng: #ff7070;
     --tooltip-bg: #eceef2;
     --tooltip-text: #16181d;
     --shadow: none;
-    --chart-1: #3987e5;
+    --chart-1: #1ed760;
     --chart-2: #d95926;
-    --chart-3: #199e70;
-    --heat: #6da7ec;
+    --chart-3: #3987e5;
+    --heat: #1ed760;
   }
 }
 
@@ -74,7 +76,7 @@ body {
 }
 
 /* キーボード操作のときだけ、今どこを選んでいるか分かる枠を出す */
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 
 main {
   max-width: 1100px;
@@ -177,7 +179,7 @@ h2 { margin: 0 0 8px; font-size: 1.1rem; }
 }
 .dropzone-icon {
   width: 36px; height: 36px;
-  fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  fill: none; stroke: var(--accent-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
   margin-bottom: 4px;
 }
 .dropzone-title { margin: 0; font-weight: 600; word-break: keep-all; } /* 単語の途中で改行しない */
@@ -445,7 +447,7 @@ button.chip-name {
 }
 .switch input:checked + .switch-track { background: var(--accent); }
 .switch input:checked + .switch-track::after { transform: translateX(16px); }
-.switch input:focus-visible + .switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch input:focus-visible + .switch-track { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 .switch-note { font-size: 0.72rem; color: var(--muted); }
 
 /* ジャケ写の枠（画像が来るまでは頭文字を表示） */
@@ -510,7 +512,7 @@ button.chip-name {
   display: grid;
   place-items: center;
   background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 1.8rem;
   font-weight: 700;
   overflow: hidden;
@@ -610,11 +612,11 @@ button.chip-name {
 }
 .rank-item:first-child { border-top: 0; }
 .rank-no { text-align: right; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
-.rank-item:nth-child(-n+3) .rank-no { color: var(--accent); } /* 1〜3位は色を変える */
+.rank-item:nth-child(-n+3) .rank-no { color: var(--accent-ink); } /* 1〜3位は色を変える */
 .rank-body { min-width: 0; display: grid; gap: 2px; } /* min-width:0 で長い曲名を「…」で省略できる */
 .rank-title, .rank-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-title { font-weight: 600; color: var(--text); text-decoration: none; }
-a.rank-title:hover, button.rank-title:hover { color: var(--accent); text-decoration: underline; }
+a.rank-title:hover, button.rank-title:hover { color: var(--accent-ink); text-decoration: underline; }
 /* アーティスト名はボタンだが、見た目は文字のままにする */
 button.rank-title {
   font: inherit;
