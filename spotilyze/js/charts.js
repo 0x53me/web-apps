@@ -51,7 +51,7 @@ export function renderSummary(container, s, thresholdSec) {
   const cards = [
     { label: '総再生時間', value: fmtHours(s.totalMs),
       sub: `約 ${nf1.format(s.totalMs / 86400000)} 日分` + (breakdown ? `<br>${breakdown}` : '') },
-    { label: '総再生回数', value: fmtInt(s.plays) + ' 回', sub: `${thresholdSec} 秒以上の再生` },
+    { label: '総再生回数', value: fmtInt(s.plays) + ' 回', sub: thresholdSec > 0 ? `${thresholdSec} 秒以上の再生` : 'すべての再生' },
     { label: 'ユニーク曲数', value: fmtInt(s.uniqueTracks) + ' 曲', sub: '1回以上「再生」した曲' },
     { label: 'アーティスト数', value: fmtInt(s.uniqueArtists) + ' 組', sub: '楽曲のアーティスト' },
   ];

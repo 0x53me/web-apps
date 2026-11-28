@@ -157,7 +157,7 @@ function draw(d, images) {
 
   // フッター
   g.textAlign = 'center';
-  text(g, 'Spotilyze ・ Spotify 非公式の分析ツール', W / 2, 1860, 24, 500, C.muted);
+  text(g, 'Spotilyze ・ SpotifyをAnalyzeする非公式ツール', W / 2, 1860, 24, 500, C.muted);
   g.textAlign = 'left';
   return canvas;
 }

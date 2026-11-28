@@ -11,7 +11,7 @@ import {
   renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap, renderArtistCard, renderTrackCard,
   renderBehaviorStats, renderHBar, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
 } from './charts.js';
-import { isArtworkEnabled, setArtworkEnabled, hydrateArtwork } from './artwork.js';
+import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
 import { buildShareData, renderShareImage } from './share.js';
 
 // Chart.js 全体の見た目をページの色に合わせる
@@ -33,7 +33,7 @@ const state = {
   records: [],            // 前処理済みの全レコード
   seenNames: new Set(),   // 読み込み済みファイル名
   seenKeys: new Set(),    // 読み込み済みレコードのキー（重複除外用）
-  thresholdSec: 30,       // 「1再生」のしきい値（秒）
+  thresholdSec: 0,        // 「1再生」のしきい値（秒）。初期値 0 = すべての再生を数える
   result: null,           // 最新の集計結果（表示の切り替えではこれを使い回す）
   bounds: null,           // データ全体の最初・最後の日付と、含まれる年
   range: { from: null, to: null }, // 期間フィルター（null = 制限なし）
@@ -81,8 +81,6 @@ const el = {
   artistChipName: $('artist-chip-name'),
   artistClear: $('artist-clear'),
   artistCard: $('artist-card'),
-  artworkToggle: $('artwork-toggle'),
-  artworkDialog: $('artwork-dialog'),
   shareBtn: $('share-btn'),
   shareDialog: $('share-dialog'),
   rankingSection: $('ranking-section'),
@@ -337,33 +335,6 @@ el.ranking.addEventListener('click', (e) => {
   el.dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
-// ---------- ジャケ写のスイッチ ----------
-
-el.artworkToggle.addEventListener('change', () => {
-  if (el.artworkToggle.checked) {
-    // ON にする前に、何を送るのか説明して確認する。確認が取れるまではスイッチを OFF に戻しておく
-    el.artworkToggle.checked = false;
-    el.artworkDialog.showModal();
-  } else {
-    setArtworkEnabled(false);
-    if (state.result) render(); // 画像を消して頭文字に戻す
-  }
-});
-
-// ダイアログのボタン → 押したボタンの data-close の値を返して閉じる
-el.artworkDialog.addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-close]');
-  if (btn) el.artworkDialog.close(btn.dataset.close);
-});
-// 閉じたとき（Esc キーで閉じた場合も含む）。「ON にする」を押したときだけ有効にする
-el.artworkDialog.addEventListener('close', () => {
-  if (el.artworkDialog.returnValue !== 'ok') return;
-  el.artworkDialog.returnValue = '';
-  setArtworkEnabled(true);
-  el.artworkToggle.checked = true;
-  if (state.result) render();
-});
-
 // ---------- 共有画像 ----------
 
 let shareFile = null;  // 作った PNG（File 形式。共有メニューに渡すため）
@@ -476,7 +447,7 @@ function updateControlsSummary() {
   const parts = [period];
   if (state.artist !== null) parts.push(state.artist);
   if (state.track !== null) parts.push('♪ ' + (state.track.name || ''));
-  parts.push(`${state.thresholdSec}秒以上`);
+  if (state.thresholdSec > 0) parts.push(`${state.thresholdSec}秒以上`);
   el.controlsSummaryText.textContent = parts.join(' · '); // 名前はユーザー由来なので textContent
 }
 
@@ -535,7 +506,7 @@ function render() {
 function drawRanking() {
   if (!state.result) return;
   renderRanking(el.ranking, state.result.rankings, { ...state.rank, art: isArtworkEnabled() });
-  hydrateArtwork(el.ranking); // ON のときだけ、表示中の行のジャケ写を取りに行く
+  hydrateArtwork(el.ranking); // 表示中の行のジャケ写を取りに行く
 }
 
 function drawTimeline() {

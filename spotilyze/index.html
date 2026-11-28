@@ -12,7 +12,7 @@
   例外は次の2つだけ：
   ・script-src の cdnjs … グラフ描画ライブラリ Chart.js を読み込むため
   ・connect-src の open.spotify.com と img-src の Spotify 画像サーバー
-    … ジャケ写を表示するため。ユーザーがスイッチを ON にしたときだけ、表示中の曲のIDを問い合わせる
+    … ジャケ写を表示するため。表示中の曲のIDだけを問い合わせる
 -->
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self'; img-src 'self' data: blob: https://*.spotifycdn.com https://i.scdn.co; connect-src 'self' https://open.spotify.com; form-action 'none'; base-uri 'none'">
@@ -43,7 +43,7 @@
     </svg>
     Spotilyze
   </h1>
-  <span class="badge-private">🔒 履歴データはブラウザの外に送信されません</span>
+  <span class="badge-private">🔒 履歴ファイルはアップロードされません</span>
 </header>
 
 <main>
@@ -90,6 +90,7 @@
     <p class="note">
       ファイルはお使いのブラウザの中だけで読み込まれ、どこにもアップロードされません。
       ユーザー名・IPアドレス・端末情報などの項目は、読み込み直後に破棄されます。
+      ジャケ写を表示するため、画面に表示中の曲のIDだけを Spotify に問い合わせます（再生日時や回数などは送りません）。
     </p>
     </div>
   </section>
@@ -130,17 +131,10 @@
           <button id="artist-clear" type="button" class="chip-clear" aria-label="絞り込みを解除">✕</button>
         </span>
       </div>
-      <!-- ジャケ写のスイッチ（初期状態は OFF。ON にするときに確認ダイアログを出す） -->
-      <label class="control switch">
-        <input id="artwork-toggle" type="checkbox" role="switch">
-        <span class="switch-track" aria-hidden="true"></span>
-        ジャケ写を表示
-        <span class="switch-note">Spotifyに通信</span>
-      </label>
       <label class="control">
         「1再生」とみなす最低再生時間
         <span class="control-input">
-          <input id="threshold" type="number" min="0" max="600" step="1" value="30" inputmode="numeric">
+          <input id="threshold" type="number" min="0" max="600" step="1" value="0" inputmode="numeric">
           秒以上
         </span>
       </label>
@@ -242,22 +236,6 @@
   </section>
 </main>
 
-<!-- ジャケ写を ON にするときの確認（<dialog> はブラウザ標準のポップアップ） -->
-<dialog id="artwork-dialog" class="dialog" aria-labelledby="artwork-dialog-title">
-  <h2 id="artwork-dialog-title">ジャケ写を表示しますか？</h2>
-  <p>画像を取得するため、このページから <strong>Spotify（open.spotify.com）</strong> に通信します。</p>
-  <ul>
-    <li><strong>送るもの</strong>：画面に表示中の曲・エピソードの ID（例：トップ25曲ぶん）だけ</li>
-    <li><strong>送らないもの</strong>：再生日時・再生回数・ほかの履歴・ユーザー名などの個人情報</li>
-    <li>Spotify には「この曲の画像を見ようとした」ことが伝わります</li>
-    <li>この設定は保存されません。ページを開き直すと OFF に戻ります</li>
-  </ul>
-  <p class="note">アーティストの写真は履歴データから取得できないため、そのアーティストでいちばん聴いた曲のジャケ写を表示します。</p>
-  <div class="dialog-actions">
-    <button type="button" class="btn" data-close="cancel">やめる</button>
-    <button type="button" class="btn btn-primary" data-close="ok">ON にする</button>
-  </div>
-</dialog>
 
 <!-- 共有画像のプレビュー -->
 <dialog id="share-dialog" class="dialog share-dialog" aria-labelledby="share-dialog-title">

@@ -1,8 +1,8 @@
 // =============================================================
-// artwork.js : ジャケ写の取得（オプトイン）
+// artwork.js : ジャケ写の取得
 // -------------------------------------------------------------
 // このアプリで唯一、外部（Spotify）と通信するファイル。
-// ・ユーザーがスイッチを ON にしたときだけ動く（初期状態は OFF、設定は保存しない）
+// ・ジャケ写は常に表示する（enabled は初期値 true。将来 OFF にしたくなったとき用に切り替え口を残している）
 // ・送るのは「画面に表示中の曲（またはエピソード）のID」だけ。
 //   再生日時・再生回数・個人情報・履歴全体は一切送らない。
 // ・Spotify の oEmbed（埋め込み用の公開API）を使うので、ログインは不要。
@@ -11,7 +11,7 @@
 const OEMBED = 'https://open.spotify.com/oembed?url=';
 const MAX_PARALLEL = 4; // 同時に問い合わせる数（Spotify に負担をかけないように）
 
-let enabled = false;
+let enabled = true;
 const cache = new Map(); // "track:ID" → Promise<画像URL | null>（同じ曲を2回問い合わせない）
 const queue = [];        // 順番待ちの問い合わせ
 let running = 0;
