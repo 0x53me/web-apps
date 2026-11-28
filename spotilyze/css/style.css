@@ -234,7 +234,67 @@ h2 { margin: 0 0 8px; font-size: 1.1rem; }
 main > *, #dashboard > *, .two-col > * { min-width: 0; }
 
 /* 期間・しきい値のバー */
-.controls { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; padding: 12px 16px; }
+.controls { padding: 12px 16px; }
+.controls-body { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
+
+/* スマホ用の「今の条件」1行ボタン（PCでは下の @media で隠す） */
+.controls-summary {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+.controls-summary-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.controls-summary-action {
+  flex: none;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.controls-summary-action::after { content: " ▼"; font-size: 0.7em; }
+.controls.is-open .controls-summary-action::after { content: " ▲"; }
+
+/* スマホ（720px 未満）：条件バーを上部に固定し、普段は1行だけ見せる */
+@media (max-width: 719.98px) {
+  .controls {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    margin: 0 -16px;             /* 画面の端から端まで広げる */
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    padding: 10px 16px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .controls-body { display: none; }
+  .controls.is-open .controls-body {
+    display: flex;
+    margin-top: 12px;
+    max-height: 65vh;            /* 開いても画面を埋め尽くさない。はみ出す分はバーの中でスクロール */
+    overflow-y: auto;
+  }
+}
 .control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 0.88rem; }
 .control-input { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .control select, .control input {
@@ -370,6 +430,10 @@ main > *, #dashboard > *, .two-col > * { min-width: 0; }
   overflow: hidden;
 }
 .artist-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.artist-avatar.is-square { border-radius: 12px; } /* 曲はジャケ写なので四角 */
+.artist-sub { margin: -4px 0 6px; font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
+.artist-body .btn-small { margin-top: 10px; }
+.btn-small { min-height: 32px; padding: 4px 14px; font-size: 0.82rem; text-decoration: none; }
 .artist-body { min-width: 0; }
 .artist-label { margin: 0; font-size: 0.75rem; color: var(--muted); }
 .artist-name { margin: 0 0 6px; font-size: 1.4rem; overflow-wrap: anywhere; }
@@ -551,7 +615,9 @@ button.rank-title {
   .chart-box { height: 320px; }
   .dropzone { padding: 36px 16px; }
 
-  /* スクロールしても期間・しきい値のバーが上に残るようにする（スマホでは画面が狭いのでしない） */
+  .controls-summary { display: none; } /* PCでは全項目が常に見えるので不要 */
+
+  /* スクロールしても期間・しきい値のバーが上に残るようにする */
   .controls {
     position: sticky;
     top: 8px;

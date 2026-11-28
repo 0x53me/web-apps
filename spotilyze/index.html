@@ -97,7 +97,14 @@
   <!-- ===== ダッシュボード（読み込み後に表示） ===== -->
   <section id="dashboard" hidden>
     <!-- 期間フィルター・しきい値：ここを変えると下のすべてのグラフが更新される -->
-    <div class="card controls">
+    <div class="card controls" id="controls">
+      <!-- スマホだけ：今の条件を1行で見せ、押すと全項目を開く（PCでは非表示） -->
+      <button id="controls-toggle" type="button" class="controls-summary"
+              aria-expanded="false" aria-controls="controls-body">
+        <span id="controls-summary-text" class="controls-summary-text">全期間</span>
+        <span class="controls-summary-action">条件を変更</span>
+      </button>
+      <div id="controls-body" class="controls-body">
       <div class="control">
         <label for="period-year">期間</label>
         <select id="period-year">
@@ -112,15 +119,15 @@
         </span>
       </div>
       <div class="control">
-        <label for="artist-input">アーティスト</label>
+        <label for="artist-input">絞り込み</label>
         <!-- list="..." で、下の datalist の中身が入力候補として出る -->
-        <input id="artist-input" type="search" list="artist-list" placeholder="名前で絞り込み"
+        <input id="artist-input" type="search" list="artist-list" placeholder="アーティスト名"
                autocomplete="off" enterkeyhint="search">
         <datalist id="artist-list"></datalist>
-        <!-- 絞り込み中は入力欄の代わりにこの「チップ」を出す -->
+        <!-- 絞り込み中（アーティスト or 曲）は入力欄の代わりにこの「チップ」を出す -->
         <span id="artist-chip" class="chip" hidden>
           <span id="artist-chip-name" class="chip-name"></span>
-          <button id="artist-clear" type="button" class="chip-clear" aria-label="アーティストの絞り込みを解除">✕</button>
+          <button id="artist-clear" type="button" class="chip-clear" aria-label="絞り込みを解除">✕</button>
         </span>
       </div>
       <!-- ジャケ写のスイッチ（初期状態は OFF。ON にするときに確認ダイアログを出す） -->
@@ -138,22 +145,23 @@
         </span>
       </label>
       <button id="share-btn" type="button" class="btn btn-primary share-btn">画像で共有</button>
+      </div>
     </div>
 
-    <!-- アーティストで絞り込んでいるときだけ出る見出しカード -->
+    <!-- アーティスト・曲で絞り込んでいるときだけ出る見出しカード -->
     <section id="artist-card" class="card artist-card" hidden></section>
 
     <div id="summary" class="summary-grid"></div>
 
-    <!-- ランキング -->
-    <section class="card">
+    <!-- ランキング（曲で絞り込んでいるときは1曲しかないので隠す） -->
+    <section class="card" id="ranking-section">
       <div class="section-head">
         <h2>ランキング</h2>
         <div class="toolbar">
           <!-- data-* 属性に「押したら何に切り替えるか」を持たせ、JSで読み取る -->
           <div class="segmented" id="rank-type" role="group" aria-label="ランキングの種類">
-            <button type="button" data-value="tracks" aria-pressed="true">曲</button>
-            <button type="button" data-value="artists" aria-pressed="false">アーティスト</button>
+            <button type="button" data-value="artists" aria-pressed="true">アーティスト</button>
+            <button type="button" data-value="tracks" aria-pressed="false">曲</button>
             <button type="button" data-value="albums" aria-pressed="false">アルバム</button>
           </div>
           <div class="segmented" id="rank-metric" role="group" aria-label="並べ替え">

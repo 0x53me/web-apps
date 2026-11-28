@@ -8,7 +8,7 @@
 import { parseFiles } from './parser.js';
 import { aggregate, dateBounds, dateToInput, inputToDate, artistIndex } from './analyze.js';
 import {
-  renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap, renderArtistCard,
+  renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap, renderArtistCard, renderTrackCard,
   renderBehaviorStats, renderHBar, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
 } from './charts.js';
 import { isArtworkEnabled, setArtworkEnabled, hydrateArtwork } from './artwork.js';
@@ -39,9 +39,10 @@ const state = {
   range: { from: null, to: null }, // 期間フィルター（null = 制限なし）
   hasShows: false,        // ポッドキャスト・動画のデータがあるか
   artist: null,           // アーティスト絞り込み（null = 全員）
-  artists: null,          // { names: Set, firstListen: Map }（絞り込みの候補）
+  track: null,            // 曲の絞り込み { id, name }（null = 全曲）。artist とはどちらか1つ
+  artists: null,          // { names: Set, firstListen: Map, trackFirstListen: Map }（絞り込みの候補・初めて聴いた日）
   // 表示の設定（変えても再集計しない）
-  rank: { type: 'tracks', metric: 'plays', count: 25 },
+  rank: { type: 'artists', metric: 'plays', count: 25 },
   timelineUnit: 'monthly',
 };
 
@@ -84,6 +85,10 @@ const el = {
   artworkDialog: $('artwork-dialog'),
   shareBtn: $('share-btn'),
   shareDialog: $('share-dialog'),
+  rankingSection: $('ranking-section'),
+  controls: $('controls'),
+  controlsToggle: $('controls-toggle'),
+  controlsSummaryText: $('controls-summary-text'),
   shareLoading: $('share-loading'),
   shareImg: $('share-img'),
   shareSave: $('share-save'),
@@ -133,6 +138,7 @@ el.resetBtn.addEventListener('click', () => {
   state.result = null;
   state.range = { from: null, to: null };
   state.artist = null;
+  state.track = null;
   showArtistChip();
   el.loadReport.innerHTML = '';
   destroyCharts();
@@ -252,7 +258,7 @@ for (const input of [el.periodFrom, el.periodTo]) {
 /** 入力候補（datalist）を作る。候補は再生時間の多い順 */
 function setupArtistOptions() {
   const idx = artistIndex(state.records);
-  state.artists = { names: new Set(idx.names), firstListen: idx.firstListen };
+  state.artists = { names: new Set(idx.names), firstListen: idx.firstListen, trackFirstListen: idx.trackFirstListen };
   const frag = document.createDocumentFragment();
   // 候補が多すぎると入力が重くなるので、上位3000組まで
   for (const name of idx.names.slice(0, 3000)) {
@@ -263,26 +269,44 @@ function setupArtistOptions() {
   el.artistList.replaceChildren(frag);
 }
 
-/** アーティストを選ぶ（null で解除） */
+/** アーティストを選ぶ（null で解除）。曲の絞り込みは解除する（絞り込みは どちらか1つ） */
 function setArtist(name) {
   state.artist = name;
+  state.track = null;
   // 「アーティスト」タブは絞り込み中は意味がない（1組しかいない）ので、押せなくする
   const artistTab = el.rankType.querySelector('[data-value="artists"]');
   artistTab.disabled = name !== null;
   if (name !== null && state.rank.type === 'artists') {
     el.rankType.querySelector('[data-value="tracks"]').click(); // 曲ランキングに切り替える
   }
+  if (name === null && state.rank.type !== 'artists') {
+    el.rankType.querySelector('[data-value="artists"]').click(); // 解除したら初期のアーティストに戻す
+  }
+  showArtistChip();
+  update();
+}
+
+/**
+ * 曲で絞り込む。アーティストの絞り込みは解除する。
+ * @param {{id: string, name: string}} track
+ */
+function setTrack(track) {
+  state.track = track;
+  state.artist = null;
+  el.rankType.querySelector('[data-value="artists"]').disabled = false;
   showArtistChip();
   update();
 }
 
 /** 絞り込み中はチップ（名前＋✕）、そうでなければ入力欄を出す */
 function showArtistChip() {
-  const on = state.artist !== null;
-  el.artistChip.hidden = !on;
-  el.artistInput.hidden = on;
-  el.artistChipName.textContent = on ? state.artist : '';
-  if (!on) el.artistInput.value = '';
+  const label = state.artist !== null ? state.artist
+              : state.track !== null ? '♪ ' + (state.track.name || '（不明）')
+              : null;
+  el.artistChip.hidden = label === null;
+  el.artistInput.hidden = label !== null;
+  el.artistChipName.textContent = label ?? '';
+  if (label === null) el.artistInput.value = '';
 }
 
 // 候補から選んだ or Enter を押した → 一覧にある名前なら絞り込む
@@ -301,15 +325,15 @@ el.artistInput.addEventListener('change', () => {
 el.artistInput.addEventListener('input', () => el.artistInput.setCustomValidity(''));
 
 el.artistClear.addEventListener('click', () => {
-  setArtist(null);
-  el.artistInput.focus();
+  setArtist(null); // アーティスト・曲のどちらの絞り込みも解除される
 });
 
-// アーティストランキングの名前を押した → そのアーティストで絞り込んで、ページ上部へ
+// ランキングの名前を押した → そのアーティスト（または曲）で絞り込んで、ページ上部へ
 el.ranking.addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-artist]');
+  const btn = e.target.closest('[data-artist], [data-track-id]');
   if (!btn) return;
-  setArtist(btn.dataset.artist);
+  if (btn.dataset.trackId) setTrack({ id: btn.dataset.trackId, name: btn.textContent });
+  else setArtist(btn.dataset.artist);
   el.dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
@@ -356,7 +380,7 @@ el.shareBtn.addEventListener('click', async () => {
   el.shareSend.disabled = true;
   el.shareDialog.showModal();
 
-  const blob = await renderShareImage(buildShareData(state.result, state.artist));
+  const blob = await renderShareImage(buildShareData(state.result, state.artist, state.track));
   if (job !== shareJob) return; // 途中で作り直しが始まっていたら、この結果は使わない
 
   const d = new Date();
@@ -434,6 +458,28 @@ setupSegmented(el.rankMetric, (v) => { state.rank.metric = v; drawRanking(); });
 el.rankCount.addEventListener('change', () => { state.rank.count = Number(el.rankCount.value); drawRanking(); });
 setupSegmented(el.timelineUnit, (v) => { state.timelineUnit = v; drawTimeline(); });
 
+// ---------- スマホ用：条件バーの折りたたみ ----------
+
+// 「条件を変更」を押すたびに開閉する（PCでは CSS でこのボタン自体を隠しているので関係ない）
+el.controlsToggle.addEventListener('click', () => {
+  const open = !el.controls.classList.contains('is-open');
+  el.controls.classList.toggle('is-open', open);
+  el.controlsToggle.setAttribute('aria-expanded', String(open));
+});
+
+/** 折りたたみ時に見せる1行（例：「2024年 · Paper Lanterns · 30秒以上」）を更新する */
+function updateControlsSummary() {
+  const opt = el.periodYear.selectedOptions[0];
+  const period = el.periodYear.value === 'custom'
+    ? `${el.periodFrom.value.replaceAll('-', '/')}〜${el.periodTo.value.replaceAll('-', '/')}`
+    : (opt ? opt.textContent : '全期間');
+  const parts = [period];
+  if (state.artist !== null) parts.push(state.artist);
+  if (state.track !== null) parts.push('♪ ' + (state.track.name || ''));
+  parts.push(`${state.thresholdSec}秒以上`);
+  el.controlsSummaryText.textContent = parts.join(' · '); // 名前はユーザー由来なので textContent
+}
+
 // ---------- 集計して描画 ----------
 
 /** 現在の state で集計し直して、画面を全部更新する（データ・期間・しきい値が変わったときだけ） */
@@ -443,6 +489,7 @@ function update() {
     from: state.range.from,
     to: state.range.to,
     artist: state.artist,
+    trackId: state.track?.id ?? null,
   });
   render();
 }
@@ -450,19 +497,25 @@ function update() {
 /** 集計結果（state.result）を画面に描く。集計はしないので、色の切り替え時などにも使える */
 function render() {
   const res = state.result;
-  el.artistCard.hidden = !res.artistFocus;
+  updateControlsSummary();
+  // 見出しカード：アーティスト or 曲で絞り込み中のときだけ
+  el.artistCard.hidden = !res.artistFocus && !res.trackFocus;
   if (res.artistFocus) {
     renderArtistCard(el.artistCard, res.artistFocus, state.artists.firstListen.get(res.artistFocus.name));
-    hydrateArtwork(el.artistCard);
+  } else if (res.trackFocus) {
+    renderTrackCard(el.artistCard, res.trackFocus, state.artists.trackFirstListen.get(res.trackFocus.id));
   }
+  hydrateArtwork(el.artistCard);
   renderSummary(el.summary, res.summary, state.thresholdSec);
+  // 曲で絞り込み中は1曲しかないので、ランキングは隠す
+  el.rankingSection.hidden = state.track !== null;
   drawRanking();
   drawTimeline();
   renderHeatmap(el.heatmap, el.heatmapPeak, res.heatmap);
   renderBehaviorStats(el.behaviorStats, res.behavior);
 
-  // ポッドキャスト：データ全体に番組が1つも無いとき・アーティスト絞り込み中は、セクションごと隠す
-  const showPodcast = state.hasShows && state.artist === null;
+  // ポッドキャスト：データ全体に番組が1つも無いとき・アーティスト／曲の絞り込み中は、セクションごと隠す
+  const showPodcast = state.hasShows && state.artist === null && state.track === null;
   el.podcastSection.hidden = !showPodcast;
   if (showPodcast) {
     renderRanking(el.podcastRanking, res.rankings, { type: 'shows', metric: 'ms', count: 20, art: isArtworkEnabled() });

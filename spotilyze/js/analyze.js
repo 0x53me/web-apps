@@ -28,10 +28,13 @@ const REASON_LABEL = {
  * @param {number|null} opts.from    期間の開始日（20240101 形式。null なら制限なし）
  * @param {number|null} opts.to      期間の終了日（同上）
  * @param {string|null} [opts.artist] アーティスト絞り込み（null なら全員）
+ * @param {string|null} [opts.trackId] 曲の絞り込み（spotify_track_uri の ID。null なら全曲）
  */
 export function aggregate(records, opts) {
   const { thresholdMs } = opts;
   const artistFilter = opts.artist ?? null;
+  const trackFilter = opts.trackId ?? null;
+  const trackAll = new Map(); // 曲の絞り込み中だけ使う：全曲の回数（「何位か」を出すため）
   let periodTotalMs = 0; // 期間内の全再生時間（絞り込み前）。「全体の何%」の計算用
   // 制限なしのときは、どんな日付も通る値にしておく（ループ内の if を1つで済ませるため）
   const from = opts.from ?? 0;
@@ -86,8 +89,16 @@ export function aggregate(records, opts) {
       a.plays += p; a.ms += r.ms;
     }
 
+    if (trackFilter !== null && r.kind === 'music' && r.trackId) {
+      let t = trackAll.get(r.trackId);
+      if (!t) { t = { id: r.trackId, name: r.track, artist: r.artist, album: r.album, plays: 0, ms: 0 }; trackAll.set(r.trackId, t); }
+      t.plays += p; t.ms += r.ms;
+    }
+
     // アーティスト絞り込み：そのアーティストの楽曲以外は、ここから先の集計に入れない
     if (artistFilter !== null && (r.kind !== 'music' || r.artist !== artistFilter)) continue;
+    // 曲の絞り込み：その曲以外は、ここから先の集計に入れない
+    if (trackFilter !== null && r.trackId !== trackFilter) continue;
 
     totalMs += r.ms;
     byKind[r.kind].ms += r.ms;
@@ -166,8 +177,27 @@ export function aggregate(records, opts) {
     uniqueArtists = me && me.plays > 0 ? 1 : 0;
   }
 
+  // 絞り込み中の曲の「全体の中での位置づけ」
+  let trackFocus = null;
+  if (trackFilter !== null) {
+    const me = trackAll.get(trackFilter);
+    const ranked = topN([...trackAll.values()], 'plays', Infinity);
+    const idx = me ? ranked.indexOf(me) : -1;
+    trackFocus = {
+      id: trackFilter,
+      name: me?.name ?? null,
+      artist: me?.artist ?? null,
+      album: me?.album ?? null,
+      rank: idx >= 0 ? idx + 1 : null,
+      totalTracks: ranked.length,
+      share: periodTotalMs > 0 ? totalMs / periodTotalMs : 0,
+    };
+    uniqueArtists = me && me.plays > 0 ? 1 : 0;
+  }
+
   return {
     artistFocus,
+    trackFocus,
     summary: {
       totalMs,
       plays,
@@ -253,18 +283,25 @@ export function topN(items, metric, n) {
 
 /**
  * 絞り込み候補にするアーティストの一覧と、各アーティストを初めて聴いた日を作る（読み込み時に1回だけ）
- * @returns {{names: string[], firstListen: Map<string, number>}}  names は再生時間の多い順
+ * あわせて、各曲を初めて聴いた日も作る（曲の絞り込みの見出しカード用）
+ * @returns {{names: string[], firstListen: Map<string, number>, trackFirstListen: Map<string, number>}}
+ *          names は再生時間の多い順
  */
 export function artistIndex(records) {
-  const ms = new Map(), first = new Map();
+  const ms = new Map(), first = new Map(), trackFirst = new Map();
   for (const r of records) {
-    if (r.kind !== 'music' || !r.artist) continue;
+    if (r.kind !== 'music') continue;
+    if (r.trackId) {
+      const tf = trackFirst.get(r.trackId);
+      if (tf === undefined || r.date < tf) trackFirst.set(r.trackId, r.date);
+    }
+    if (!r.artist) continue;
     ms.set(r.artist, (ms.get(r.artist) || 0) + r.ms);
     const f = first.get(r.artist);
     if (f === undefined || r.date < f) first.set(r.artist, r.date);
   }
   const names = [...ms.keys()].sort((a, b) => ms.get(b) - ms.get(a));
-  return { names, firstListen: first };
+  return { names, firstListen: first, trackFirstListen: trackFirst };
 }
 
 /** 全レコードの最初と最後の日付（期間フィルターの選択範囲に使う） */

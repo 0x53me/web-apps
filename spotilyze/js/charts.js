@@ -104,21 +104,19 @@ export function renderRanking(listEl, rankings, view) {
     const body = document.createElement('div');
     body.className = 'rank-body';
 
-    // 曲 → Spotify へのリンク、アーティスト → 押すと絞り込むボタン、それ以外 → ただの文字
-    const tag = view.type === 'tracks' ? 'a' : view.type === 'artists' ? 'button' : 'span';
-    const title = document.createElement(tag);
+    // 曲・アーティスト → 押すと絞り込むボタン、それ以外 → ただの文字
+    const clickable = view.type === 'tracks' || view.type === 'artists';
+    const title = document.createElement(clickable ? 'button' : 'span');
     title.className = 'rank-title';
     title.textContent = item.name || '（不明）';
+    if (clickable) title.type = 'button';
     if (view.type === 'artists') {
-      title.type = 'button';
       title.dataset.artist = item.name; // main.js がクリックを受け取って絞り込む
       title.title = 'このアーティストで絞り込む';
     }
     if (view.type === 'tracks') {
-      title.href = `https://open.spotify.com/track/${encodeURIComponent(item.id)}`;
-      title.target = '_blank';           // 新しいタブで開く
-      title.rel = 'noopener noreferrer'; // 開いた先にこのページの情報を渡さない
-      title.title = 'Spotify で開く';
+      title.dataset.trackId = item.id;
+      title.title = 'この曲で絞り込む';
     }
 
     const sub = document.createElement('span');
@@ -418,21 +416,52 @@ export function destroyCharts() {
  * @param {number|undefined} firstListen  そのアーティストを初めて聴いた日（全データ中）
  */
 export function renderArtistCard(cardEl, focus, firstListen) {
-  const facts = [
-    ['この期間の順位', focus.rank ? `${fmtInt(focus.rank)} 位 / ${fmtInt(focus.totalArtists)} 組` : '—'],
-    ['総再生時間に占める割合', (focus.share * 100).toFixed(1) + '%'],
-    ['初めて聴いた日', firstListen ? fmtDate(firstListen) : '—'],
-  ];
+  renderFocusCard(cardEl, {
+    label: 'アーティストで絞り込み中',
+    name: focus.name,
+    artId: focus.trackId, // ジャケ写が ON なら、いちばん聴いた曲のジャケ写に差し替わる
+    round: true,
+    facts: [
+      ['この期間の順位', focus.rank ? `${fmtInt(focus.rank)} 位 / ${fmtInt(focus.totalArtists)} 組` : '—'],
+      ['総再生時間に占める割合', (focus.share * 100).toFixed(1) + '%'],
+      ['初めて聴いた日', firstListen ? fmtDate(firstListen) : '—'],
+    ],
+  });
+}
 
-  // アーティスト名はユーザー由来なので textContent で入れる
-  // 頭文字のアイコン。ジャケ写が ON なら、いちばん聴いた曲のジャケ写に差し替わる
-  const avatar = artSlot(focus.name, 'track', focus.trackId);
+/**
+ * 曲で絞り込んでいるときの見出しカード（Spotify で開くリンク付き）
+ * @param {object} focus  aggregate() の結果の trackFocus
+ * @param {number|undefined} firstListen  その曲を初めて聴いた日（全データ中）
+ */
+export function renderTrackCard(cardEl, focus, firstListen) {
+  renderFocusCard(cardEl, {
+    label: '曲で絞り込み中',
+    name: focus.name || '（不明）',
+    sub: [focus.artist, focus.album].filter(Boolean).join(' · '),
+    artId: focus.id,
+    round: false,
+    link: `https://open.spotify.com/track/${encodeURIComponent(focus.id)}`,
+    facts: [
+      ['この期間の順位', focus.rank ? `${fmtInt(focus.rank)} 位 / ${fmtInt(focus.totalTracks)} 曲` : '—'],
+      ['総再生時間に占める割合', (focus.share * 100).toFixed(2) + '%'],
+      ['初めて聴いた日', firstListen ? fmtDate(firstListen) : '—'],
+    ],
+  });
+}
+
+/** 見出しカードの共通部分（アーティスト・曲で使い回す） */
+function renderFocusCard(cardEl, c) {
+  // 名前はユーザー由来なので textContent で入れる
+  const avatar = artSlot(c.name, 'track', c.artId); // 頭文字（ジャケ写 ON なら画像に差し替わる）
   avatar.classList.add('artist-avatar');
+  if (!c.round) avatar.classList.add('is-square');
 
   const name = document.createElement('h2');
   name.className = 'artist-name';
-  name.textContent = focus.name;
+  name.textContent = c.name;
 
+  const facts = c.facts;
   const dl = document.createElement('dl');
   dl.className = 'artist-facts';
   for (const [k, v] of facts) {
@@ -447,8 +476,24 @@ export function renderArtistCard(cardEl, focus, firstListen) {
   body.className = 'artist-body';
   const label = document.createElement('p');
   label.className = 'artist-label';
-  label.textContent = 'アーティストで絞り込み中';
-  body.append(label, name, dl);
+  label.textContent = c.label;
+  body.append(label, name);
+  if (c.sub) {
+    const sub = document.createElement('p');
+    sub.className = 'artist-sub';
+    sub.textContent = c.sub;
+    body.append(sub);
+  }
+  body.append(dl);
+  if (c.link) {
+    const a = document.createElement('a');
+    a.className = 'btn btn-small';
+    a.href = c.link;
+    a.target = '_blank';           // 新しいタブで開く
+    a.rel = 'noopener noreferrer'; // 開いた先にこのページの情報を渡さない
+    a.textContent = 'Spotify で開く ↗';
+    body.append(a);
+  }
 
   cardEl.replaceChildren(avatar, body);
 }

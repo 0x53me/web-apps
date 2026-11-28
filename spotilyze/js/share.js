@@ -27,8 +27,9 @@ const nf = new Intl.NumberFormat('ja-JP');
  * 集計結果からカードに載せる内容を取り出す
  * @param {object} result  aggregate() の結果
  * @param {string|null} artist  アーティスト絞り込み中ならその名前
+ * @param {{id: string, name: string}|null} [track]  曲で絞り込み中ならその曲
  */
-export function buildShareData(result, artist) {
+export function buildShareData(result, artist, track = null) {
   const s = result.summary;
   // 曜日×時間帯で一番多いマス
   let peak = -1, peakMs = 0;
@@ -41,6 +42,22 @@ export function buildShareData(result, artist) {
   const second = artist
     ? topN(result.rankings.albums, 'plays', 5).map(a => ({ name: a.name, sub: '', value: a.plays, artId: a.trackId, round: false }))
     : topN(result.rankings.artists, 'plays', 5).map(a => ({ name: a.name, sub: '', value: a.plays, artId: a.trackId, round: true }));
+
+  // 曲で絞り込み中：ランキングは1曲しかないので、2つ目のリストは載せない
+  if (track) {
+    return {
+      title: result.trackFocus?.name || track.name || '（不明）',
+      period: s.firstDate ? `${fmtDate(s.firstDate)} – ${fmtDate(s.lastDate)}` : 'データなし',
+      hours: s.totalMs / 3600000,
+      plays: s.plays,
+      uniqueTracks: s.uniqueTracks,
+      uniqueArtists: s.uniqueArtists,
+      peak: peak >= 0 ? `${DOW[Math.floor(peak / 24)]}曜 ${peak % 24}時台` : null,
+      tracks,
+      secondLabel: null,
+      second: [],
+    };
+  }
 
   return {
     title: artist ? artist : 'わたしの再生記録',
@@ -136,7 +153,7 @@ function draw(d, images) {
 
   // ランキング2つ
   drawList(g, 'トップ曲', d.tracks, 640, images, L, R);
-  drawList(g, d.secondLabel, d.second, 1250, images, L, R);
+  if (d.secondLabel) drawList(g, d.secondLabel, d.second, 1250, images, L, R);
 
   // フッター
   g.textAlign = 'center';
