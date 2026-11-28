@@ -508,6 +508,32 @@ export function artistIndex(records) {
   return { names, firstListen: first, trackFirstListen: trackFirst, albumFirstListen: albumFirst };
 }
 
+/**
+ * 同じ曲なのに曲IDが2つ以上あるものを、1つのIDにそろえる（読み込むたびに全レコードに対して1回呼ぶ）
+ * -------------------------------------------------------------
+ * Spotify では、アルバムの再発売・リマスター・配信元の変更などで、同じ曲に新しいIDが付くことがある。
+ * IDごとに数えると「ある時期まではID①、その後はID②」に分かれて、ランキングに同じ曲が2回出てしまう。
+ * そこで「アーティスト名と曲名が同じなら同じ曲」とみなし、いちばん最近再生したほうのIDにそろえる
+ * （新しいIDのほうが、今の Spotify でジャケ写や「Spotify で開く」がちゃんと使えるため）。
+ * @returns {number} IDを付け替えたレコードの件数
+ */
+export function unifyTrackIds(records) {
+  const latest = new Map(); // "アーティスト\u0000曲名" → { id, endMs }
+  for (const r of records) {
+    if (r.kind !== 'music' || !r.trackId || !r.track) continue;
+    const key = (r.artist || '') + '\u0000' + r.track;
+    const b = latest.get(key);
+    if (!b || r.endMs > b.endMs) latest.set(key, { id: r.trackId, endMs: r.endMs });
+  }
+  let changed = 0;
+  for (const r of records) {
+    if (r.kind !== 'music' || !r.trackId || !r.track) continue;
+    const id = latest.get((r.artist || '') + '\u0000' + r.track).id;
+    if (r.trackId !== id) { r.trackId = id; changed++; }
+  }
+  return changed;
+}
+
 /** 全レコードの最初と最後の日付（期間フィルターの選択範囲に使う） */
 export function dateBounds(records) {
   let min = Infinity, max = -Infinity;

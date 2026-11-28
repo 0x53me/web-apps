@@ -6,7 +6,7 @@
 // =============================================================
 
 import { parseFiles } from './parser.js';
-import { aggregate, dateBounds, dateToInput, inputToDate, artistIndex } from './analyze.js';
+import { aggregate, dateBounds, dateToInput, inputToDate, artistIndex, unifyTrackIds } from './analyze.js';
 import {
   renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap, renderArtistCard, renderAlbumCard, renderTrackCard,
   renderBehaviorStats, renderHBar, renderBump, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
@@ -204,6 +204,9 @@ async function handleFiles(files) {
   // 既存データに追加（何回かに分けてドロップしても1つのデータセットになる）
   // ※ push(...records) は数十万件だとエラーになることがあるので、ループで追加する
   for (const r of records) state.records.push(r);
+  // 同じ曲なのに曲IDが途中で変わっているもの（再発売など）を1曲にまとめる。
+  // 後から追加したファイルに新しいIDがあることもあるので、毎回全レコードでやり直す
+  unifyTrackIds(state.records);
 
   renderLoadReport(el.loadReport, reports);
   updateLoadSummary();
