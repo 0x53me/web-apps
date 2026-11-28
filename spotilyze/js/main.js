@@ -189,8 +189,11 @@ async function handleFiles(files) {
     state.hasShows = state.records.some(r => r.kind === 'podcast' || r.kind === 'video');
     setupPeriodOptions();
     setupArtistOptions();
+    const firstLoad = state.result === null;
     showDashboard(true);
     update();
+    // 初めてダッシュボードを出したときは、今の履歴（このページ）に「絞り込みなし」の状態を記録しておく
+    if (firstLoad) history.replaceState({ spotilyze: true, filter: currentFilter() }, '');
   }
 }
 
@@ -300,14 +303,37 @@ function setupArtistOptions() {
  * 絞り込みを設定する共通の入口
  * @param {{artist?: string|null, album?: {name: string, artist: string}|null, track?: {id: string, name: string}|null}} f
  */
-function setFilter(f) {
+function setFilter(f, { push = true } = {}) {
   state.artist = f.artist ?? null;
   state.album = f.album ?? null;
   state.track = f.track ?? null;
   syncRankTabs();
   renderFilterChips();
   update();
+  if (push) pushFilterHistory();
 }
+
+// ---------- ブラウザの「戻る」ボタンで、1つ前の絞り込みに戻れるようにする ----------
+// 絞り込みを変えるたびに、ブラウザの履歴に1件追加する（History API の pushState）。
+// 「戻る」を押すと popstate というイベントが起きるので、そこで履歴に保存しておいた絞り込みを復元する。
+// ※ 絞り込みの内容は URL には書かず、history.state（ブラウザ内だけのメモ欄）に入れる。
+//   URL に入れると、再読み込みしたときにアーティスト名などが GitHub Pages のサーバーに送られてしまうため。
+
+/** 今の絞り込みを、履歴に保存できる形（ただのオブジェクト）にする */
+function currentFilter() {
+  return { artist: state.artist, album: state.album, track: state.track };
+}
+
+function pushFilterHistory() {
+  history.pushState({ spotilyze: true, filter: currentFilter() }, '');
+}
+
+window.addEventListener('popstate', (e) => {
+  if (!state.result) return; // データが無い（リセット後など）ときは何もしない
+  const f = e.state?.spotilyze ? e.state.filter : {}; // 最初の画面まで戻ったら「絞り込みなし」
+  closeDrawer();
+  setFilter(f, { push: false }); // 戻るときは履歴を増やさない
+});
 
 /**
  * 絞り込みの段に合わせて、ランキングのタブを押せる/押せないにする。
