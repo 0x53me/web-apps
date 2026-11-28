@@ -96,6 +96,9 @@ export function renderRanking(listEl, rankings, view) {
     // （もし曲名に <script> のような文字が入っていても、ただの文字として表示される）
     const li = document.createElement('li');
     li.className = 'rank-item';
+    // 上位を大きく見せる（メインのランキングだけ）: 1位は特大、2・3位は中くらい
+    const top = view.podium && i < 3;
+    if (top) li.classList.add(i === 0 ? 'is-top1' : 'is-top3');
 
     const rank = document.createElement('span');
     rank.className = 'rank-no';
@@ -130,7 +133,8 @@ export function renderRanking(listEl, rankings, view) {
     if (view.type === 'tracks') sub.textContent = [item.artist, item.album].filter(Boolean).join(' · ');
     if (view.type === 'albums') sub.textContent = item.artist || '';
     // 年まとめ（compact）では、アーティストにも2行目（いちばん聴いた曲）を付けて、曲のリストと行の高さを揃える
-    if (view.type === 'artists' && view.compact && item.topTrack) sub.textContent = '♪ ' + item.topTrack;
+    // 上位3位（大きい行）も、行に余裕があるのでアーティストのいちばん聴いた曲を出す
+    if (view.type === 'artists' && (view.compact || top) && item.topTrack) sub.textContent = '♪ ' + item.topTrack;
     if (view.type === 'shows') sub.textContent = `${fmtInt(item.episodes)} エピソード` + (item.video ? ' · 動画あり' : '');
 
     // 値の大きさを表すバー（幅は JS から style.width で指定）
