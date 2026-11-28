@@ -4,7 +4,7 @@
 // 画面（DOM）には一切触らず、「record配列 → 集計結果オブジェクト」を作るだけ。
 // 全レコードを1回のループでなめて、必要な指標をまとめて計算する。
 // フィルターやしきい値を変えたときだけ呼ばれ、結果は描画側で使い回す。
-// （段階3・4で、ランキング・時系列・ヒートマップ等をこのループに追加していく）
+// （段階4で、ヒートマップ・行動分析等をこのループに追加していく）
 // =============================================================
 
 /**
@@ -25,24 +25,57 @@ export function aggregate(records, opts) {
   let plays = 0;      // 総再生回数：しきい値以上の再生だけ数える
   let otherCount = 0; // 種別を判定できなかった件数（オーディオブック等）
   let firstDate = Infinity, lastDate = -Infinity;
-  const tracks = new Set();   // ユニーク曲（spotify_track_uri で区別）
-  const artists = new Set();  // ユニークアーティスト
+  let uniqueTracks = 0, uniqueArtists = 0;
+
+  // ランキング用の入れ物。Map は「キー → 値」の辞書で、数十万件でも速い。
+  // ここでは並べ替えず、合計だけ貯める（並べ替えは表示のときに行う）
+  const trackMap = new Map();   // trackId → { name, artist, album, id, plays, ms }
+  const artistMap = new Map();  // アーティスト名 → { name, plays, ms }
+  const albumMap = new Map();   // "アーティスト\u0000アルバム" → { name, artist, plays, ms }
+
+  // 時系列用：月ごと・年ごとの種別別の再生時間
+  const monthMap = new Map();   // 202405 → { music, podcast, video }（ミリ秒）
+  const yearMap = new Map();    // 2024 → { music, podcast, video }
 
   for (const r of records) {
     if (r.kind === 'other') { otherCount++; continue; }
 
+    const counted = r.ms >= thresholdMs; // しきい値以上なら「1再生」
     totalMs += r.ms;
     byKind[r.kind].ms += r.ms;
     if (r.date < firstDate) firstDate = r.date;
     if (r.date > lastDate) lastDate = r.date;
+    if (counted) { plays++; byKind[r.kind].plays++; }
 
-    // しきい値未満は「再生」として数えない（＝ちょっと聴いて飛ばした曲は曲数にも入れない）
-    if (r.ms < thresholdMs) continue;
-    plays++;
-    byKind[r.kind].plays++;
-    if (r.kind === 'music') {
-      if (r.trackId) tracks.add(r.trackId);
-      if (r.artist) artists.add(r.artist);
+    // --- 時系列（再生時間なので、しきい値に関係なく全部足す） ---
+    addKindMs(monthMap, r.y * 100 + r.mo, r.kind, r.ms);
+    addKindMs(yearMap, r.y, r.kind, r.ms);
+
+    // --- ランキング（楽曲のみ） ---
+    if (r.kind !== 'music') continue;
+    const p = counted ? 1 : 0;
+
+    if (r.trackId) {
+      let t = trackMap.get(r.trackId);
+      if (!t) {
+        t = { id: r.trackId, name: r.track, artist: r.artist, album: r.album, plays: 0, ms: 0 };
+        trackMap.set(r.trackId, t);
+      }
+      if (t.plays === 0 && p) uniqueTracks++; // 初めて「再生」として数えられた曲
+      t.plays += p; t.ms += r.ms;
+    }
+    if (r.artist) {
+      let a = artistMap.get(r.artist);
+      if (!a) { a = { name: r.artist, plays: 0, ms: 0 }; artistMap.set(r.artist, a); }
+      if (a.plays === 0 && p) uniqueArtists++;
+      a.plays += p; a.ms += r.ms;
+    }
+    if (r.album) {
+      // 同じ名前のアルバム（例「Greatest Hits」）を別物として扱うため、アーティスト名と組み合わせる
+      const key = (r.artist || '') + '\u0000' + r.album;
+      let al = albumMap.get(key);
+      if (!al) { al = { name: r.album, artist: r.artist, plays: 0, ms: 0 }; albumMap.set(key, al); }
+      al.plays += p; al.ms += r.ms;
     }
   }
 
@@ -52,13 +85,67 @@ export function aggregate(records, opts) {
       totalMs,
       plays,
       byKind,
-      uniqueTracks: tracks.size,
-      uniqueArtists: artists.size,
+      uniqueTracks,
+      uniqueArtists,
       firstDate: hasData ? firstDate : null,
       lastDate: hasData ? lastDate : null,
       otherCount,
     },
+    rankings: {
+      tracks: [...trackMap.values()],
+      artists: [...artistMap.values()],
+      albums: [...albumMap.values()],
+    },
+    timeline: {
+      monthly: hasData ? fillMonths(monthMap, firstDate, lastDate) : [],
+      yearly: hasData ? fillYears(yearMap, firstDate, lastDate) : [],
+    },
   };
+}
+
+/** Map の key に対して、種別ごとの再生時間を足す */
+function addKindMs(map, key, kind, ms) {
+  let v = map.get(key);
+  if (!v) { v = { music: 0, podcast: 0, video: 0 }; map.set(key, v); }
+  v[kind] += ms;
+}
+
+/**
+ * 月別データを配列にする。1曲も聴かなかった月も 0 として入れる
+ * （抜けがあるとグラフの横軸が詰まって、推移が読み取りにくくなるため）
+ * @returns {{label: string, music: number, podcast: number, video: number}[]}
+ */
+function fillMonths(map, firstDate, lastDate) {
+  const s = splitDate(firstDate), e = splitDate(lastDate);
+  const out = [];
+  for (let y = s.y, m = s.m; y < e.y || (y === e.y && m <= e.m); ) {
+    const v = map.get(y * 100 + m) || { music: 0, podcast: 0, video: 0 };
+    out.push({ label: `${y}/${String(m).padStart(2, '0')}`, ...v });
+    if (++m > 12) { m = 1; y++; }
+  }
+  return out;
+}
+
+function fillYears(map, firstDate, lastDate) {
+  const out = [];
+  for (let y = splitDate(firstDate).y; y <= splitDate(lastDate).y; y++) {
+    const v = map.get(y) || { music: 0, podcast: 0, video: 0 };
+    out.push({ label: String(y), ...v });
+  }
+  return out;
+}
+
+/**
+ * ランキングを並べ替えて上位 n 件を返す（表示のたびに呼ぶ。集計はやり直さない）
+ * @param {object[]} items  rankings.tracks など
+ * @param {'plays'|'ms'} metric  回数順 or 時間順
+ */
+export function topN(items, metric, n) {
+  const other = metric === 'plays' ? 'ms' : 'plays'; // 同点のときはもう一方で比べる
+  return items
+    .filter(x => x[metric] > 0)
+    .sort((a, b) => (b[metric] - a[metric]) || (b[other] - a[other]))
+    .slice(0, n);
 }
 
 /** 20240501 → { y: 2024, m: 5, d: 1 } */

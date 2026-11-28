@@ -2,10 +2,10 @@
 // charts.js : 描画（集計結果 → 画面）
 // -------------------------------------------------------------
 // analyze.js が作った結果オブジェクトを受け取り、HTMLやグラフにする。
-// 段階2ではサマリーカードのみ。段階3以降で Chart.js のグラフを追加する。
+// Chart.js は index.html で読み込み済みで、グローバル変数 Chart として使える。
 // =============================================================
 
-import { splitDate, daysBetween } from './analyze.js';
+import { splitDate, daysBetween, topN } from './analyze.js';
 
 // ---------- 数値の表示用ヘルパー ----------
 const nf = new Intl.NumberFormat('ja-JP');
@@ -64,6 +64,158 @@ export function renderSummary(container, s, thresholdSec) {
       <p class="stat-value">${c.value}</p>
       <p class="stat-sub">${c.sub}</p>
     </article>`).join('');
+}
+
+// ---------- ランキング ----------
+
+/**
+ * ランキングを描画する。集計済みの配列を並べ替えるだけなので、切り替えは一瞬で終わる。
+ * @param {HTMLOListElement} listEl
+ * @param {object} rankings  aggregate() の結果の rankings
+ * @param {{type: 'tracks'|'artists'|'albums', metric: 'plays'|'ms', count: number}} view
+ */
+export function renderRanking(listEl, rankings, view) {
+  const items = topN(rankings[view.type], view.metric, view.count);
+  listEl.replaceChildren(); // 中身を空にする
+
+  if (items.length === 0) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = 'この条件に当てはまるデータがありません';
+    listEl.append(li);
+    return;
+  }
+
+  const max = items[0][view.metric]; // 1位の値を 100% としてバーの長さを決める
+
+  for (const [i, item] of items.entries()) {
+    // 曲名などはユーザーのデータ由来なので、innerHTML ではなく textContent で入れる
+    // （もし曲名に <script> のような文字が入っていても、ただの文字として表示される）
+    const li = document.createElement('li');
+    li.className = 'rank-item';
+
+    const rank = document.createElement('span');
+    rank.className = 'rank-no';
+    rank.textContent = i + 1;
+
+    const body = document.createElement('div');
+    body.className = 'rank-body';
+
+    const title = document.createElement(view.type === 'tracks' ? 'a' : 'span');
+    title.className = 'rank-title';
+    title.textContent = item.name || '（不明）';
+    if (view.type === 'tracks') {
+      title.href = `https://open.spotify.com/track/${encodeURIComponent(item.id)}`;
+      title.target = '_blank';           // 新しいタブで開く
+      title.rel = 'noopener noreferrer'; // 開いた先にこのページの情報を渡さない
+      title.title = 'Spotify で開く';
+    }
+
+    const sub = document.createElement('span');
+    sub.className = 'rank-sub';
+    if (view.type === 'tracks') sub.textContent = [item.artist, item.album].filter(Boolean).join(' · ');
+    if (view.type === 'albums') sub.textContent = item.artist || '';
+
+    // 値の大きさを表すバー（幅は JS から style.width で指定）
+    const bar = document.createElement('span');
+    bar.className = 'rank-bar';
+    bar.style.width = (item[view.metric] / max * 100).toFixed(1) + '%';
+
+    body.append(title, sub, bar);
+
+    // メインの値（選んだ並び順）と、もう一方の値を小さく表示
+    const value = document.createElement('span');
+    value.className = 'rank-value';
+    const playsText = fmtInt(item.plays) + ' 回';
+    const timeText = fmtHoursMin(item.ms);
+    value.innerHTML = view.metric === 'plays'
+      ? `<strong>${playsText}</strong><small>${timeText}</small>`
+      : `<strong>${timeText}</strong><small>${playsText}</small>`; // 数値だけなので innerHTML で安全
+
+    li.append(rank, body, value);
+    listEl.append(li);
+  }
+}
+
+/** ミリ秒 → 「12時間34分」「34分」 */
+export function fmtHoursMin(ms) {
+  const totalMin = Math.round(ms / 60000);
+  const h = Math.floor(totalMin / 60), m = totalMin % 60;
+  return h > 0 ? `${fmtInt(h)}時間${m}分` : `${m}分`;
+}
+
+// ---------- 時系列グラフ（Chart.js） ----------
+
+// 作ったグラフを覚えておく。2回目以降は作り直さず、データだけ差し替えて update() する
+// （毎回 new Chart すると、古いグラフが残ってメモリを食ったり表示が乱れたりする）
+const charts = {};
+
+const KIND_LABEL = { music: '楽曲', podcast: 'ポッドキャスト', video: '動画' };
+
+/** CSS の変数（--accent など）の値を JS から読む。グラフの色をCSSと揃えるため */
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+/**
+ * 月別 or 年別の再生時間を、種別ごとの積み上げ棒グラフで描く
+ * @param {HTMLCanvasElement} canvas
+ * @param {object[]} rows  timeline.monthly または timeline.yearly
+ */
+export function renderTimeline(canvas, rows) {
+  const labels = rows.map(r => r.label);
+  const colors = { music: cssVar('--chart-1'), podcast: cssVar('--chart-2'), video: cssVar('--chart-3') };
+  // データがある種別だけをグラフに出す（ポッドキャストを聴かない人には凡例も出さない）
+  const datasets = Object.keys(KIND_LABEL)
+    .filter(k => rows.some(r => r[k] > 0))
+    .map(k => ({
+      label: KIND_LABEL[k],
+      data: rows.map(r => +(r[k] / 3600000).toFixed(2)), // ミリ秒 → 時間
+      backgroundColor: colors[k],
+      borderRadius: 3,
+      stack: 'total',
+    }));
+
+  if (charts.timeline) {
+    charts.timeline.data.labels = labels;
+    charts.timeline.data.datasets = datasets;
+    charts.timeline.update();
+    return;
+  }
+
+  const text = cssVar('--muted'), grid = cssVar('--border');
+  charts.timeline = new Chart(canvas, {
+    type: 'bar',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false, // 高さは CSS の .chart-box に従う
+      animation: { duration: 300 },
+      interaction: { mode: 'index', intersect: false }, // 棒の近くに触れるだけでツールチップ表示
+      scales: {
+        x: { stacked: true, ticks: { color: text, maxRotation: 0, autoSkip: true }, grid: { display: false } },
+        y: { stacked: true, ticks: { color: text }, grid: { color: grid },
+             title: { display: true, text: '時間', color: text } },
+      },
+      plugins: {
+        legend: { labels: { color: text, boxWidth: 12 } },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)} 時間`,
+            footer: (items) => `合計: ${items.reduce((s, i) => s + i.parsed.y, 0).toFixed(1)} 時間`,
+          },
+        },
+      },
+    },
+  });
+}
+
+/** データをリセットしたとき、グラフを破棄する */
+export function destroyCharts() {
+  for (const key of Object.keys(charts)) {
+    charts[key].destroy();
+    delete charts[key];
+  }
 }
 
 // ---------- 読み込み結果 ----------

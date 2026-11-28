@@ -7,7 +7,7 @@
 
 import { parseFiles } from './parser.js';
 import { aggregate } from './analyze.js';
-import { renderSummary, renderLoadReport, fmtInt } from './charts.js';
+import { renderSummary, renderLoadReport, renderRanking, renderTimeline, destroyCharts, fmtInt } from './charts.js';
 
 // ---------- アプリの状態 ----------
 const state = {
@@ -15,6 +15,10 @@ const state = {
   seenNames: new Set(),   // 読み込み済みファイル名
   seenKeys: new Set(),    // 読み込み済みレコードのキー（重複除外用）
   thresholdSec: 30,       // 「1再生」のしきい値（秒）
+  result: null,           // 最新の集計結果（表示の切り替えではこれを使い回す）
+  // 表示の設定（変えても再集計しない）
+  rank: { type: 'tracks', metric: 'plays', count: 25 },
+  timelineUnit: 'monthly',
 };
 
 // ---------- 画面の要素 ----------
@@ -30,6 +34,12 @@ const el = {
   dashboard: $('dashboard'),
   threshold: $('threshold'),
   summary: $('summary'),
+  rankType: $('rank-type'),
+  rankMetric: $('rank-metric'),
+  rankCount: $('rank-count'),
+  ranking: $('ranking'),
+  timelineUnit: $('timeline-unit'),
+  timelineChart: $('timeline-chart'),
 };
 
 // ---------- ファイルの受け取り ----------
@@ -72,7 +82,9 @@ el.resetBtn.addEventListener('click', () => {
   state.records = [];
   state.seenNames.clear();
   state.seenKeys.clear();
+  state.result = null;
   el.loadReport.innerHTML = '';
+  destroyCharts();
   setStatus('');
   showDashboard(false);
 });
@@ -123,12 +135,50 @@ el.threshold.addEventListener('input', () => {
   }, 300);
 });
 
+// ---------- 表示の切り替え（再集計しない） ----------
+
+/**
+ * 「曲 / アーティスト / アルバム」のような切り替えボタン群を動かす共通関数。
+ * 押されたボタンだけ aria-pressed="true" にし、その data-value を onChange に渡す。
+ */
+function setupSegmented(groupEl, onChange) {
+  groupEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-value]');
+    if (!btn) return;
+    for (const b of groupEl.querySelectorAll('button')) {
+      b.setAttribute('aria-pressed', String(b === btn));
+    }
+    onChange(btn.dataset.value);
+  });
+}
+
+setupSegmented(el.rankType, (v) => { state.rank.type = v; drawRanking(); });
+setupSegmented(el.rankMetric, (v) => { state.rank.metric = v; drawRanking(); });
+el.rankCount.addEventListener('change', () => { state.rank.count = Number(el.rankCount.value); drawRanking(); });
+setupSegmented(el.timelineUnit, (v) => { state.timelineUnit = v; drawTimeline(); });
+
 // ---------- 集計して描画 ----------
 
-/** 現在の state で集計し直して、画面を更新する */
+/** 現在の state で集計し直して、画面を全部更新する（データ・しきい値が変わったときだけ） */
 function update() {
-  const result = aggregate(state.records, { thresholdMs: state.thresholdSec * 1000 });
-  renderSummary(el.summary, result.summary, state.thresholdSec);
+  state.result = aggregate(state.records, { thresholdMs: state.thresholdSec * 1000 });
+  renderSummary(el.summary, state.result.summary, state.thresholdSec);
+  drawRanking();
+  drawTimeline();
+}
+
+function drawRanking() {
+  if (state.result) renderRanking(el.ranking, state.result.rankings, state.rank);
+}
+
+function drawTimeline() {
+  if (!state.result) return;
+  // CDN に繋がらない等で Chart.js が読み込めなかった場合は、グラフの代わりにメッセージを出す
+  if (typeof Chart === 'undefined') {
+    el.timelineChart.parentElement.textContent = 'グラフ描画ライブラリを読み込めませんでした（ネット接続を確認してください）';
+    return;
+  }
+  renderTimeline(el.timelineChart, state.result.timeline[state.timelineUnit]);
 }
 
 function showDashboard(show) {

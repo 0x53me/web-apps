@@ -16,6 +16,10 @@
   --ok: #14a36b;
   --ng: #d64545;
   --radius: 12px;
+  /* グラフの色（種別ごと）。JS（charts.js）からもこの値を読む */
+  --chart-1: #14a36b;  /* 楽曲 */
+  --chart-2: #6c63d9;  /* ポッドキャスト */
+  --chart-3: #e08a1e;  /* 動画 */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -29,6 +33,9 @@
     --accent-text: #0b1a12;
     --ok: #2fd48a;
     --ng: #ff6b6b;
+    --chart-1: #2fd48a;
+    --chart-2: #9d97ff;
+    --chart-3: #f2a640;
   }
 }
 
@@ -165,3 +172,73 @@ h2 { margin: 0 0 8px; font-size: 1.15rem; }
 .stat-label { margin: 0; font-size: 0.8rem; font-weight: 500; color: var(--muted); }
 .stat-value { margin: 4px 0; font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
 .stat-sub { margin: 0; font-size: 0.8rem; color: var(--muted); }
+
+/* ---------- セクション見出し＋操作ボタン ---------- */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.section-head h2 { margin: 0; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* 切り替えボタン群（押されている＝aria-pressed="true" のボタンを強調） */
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px;
+  background: var(--bg);
+}
+.segmented button {
+  font: inherit;
+  font-size: 0.85rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 4px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+
+.select-label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+.select-label select {
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* ---------- ランキング ---------- */
+.ranking { list-style: none; margin: 0; padding: 0; }
+.rank-item {
+  display: grid;
+  grid-template-columns: 2.2em 1fr auto; /* 順位 | 曲名など | 値 */
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.rank-item:first-child { border-top: 0; }
+.rank-no { text-align: right; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rank-body { min-width: 0; display: grid; gap: 2px; } /* min-width:0 で長い曲名を省略表示できる */
+.rank-title, .rank-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-title { font-weight: 600; color: var(--text); text-decoration: none; }
+a.rank-title:hover { color: var(--accent); text-decoration: underline; }
+.rank-sub { font-size: 0.8rem; color: var(--muted); }
+.rank-sub:empty { display: none; }
+.rank-bar { height: 4px; border-radius: 2px; background: var(--accent); opacity: 0.7; }
+.rank-value { text-align: right; display: grid; font-variant-numeric: tabular-nums; }
+.rank-value strong { font-size: 0.95rem; }
+.rank-value small { font-size: 0.75rem; color: var(--muted); }
+.ranking .empty { color: var(--muted); padding: 8px 0; }
+
+/* ---------- グラフ ---------- */
+.chart-box { position: relative; height: 320px; }

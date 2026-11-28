@@ -14,6 +14,14 @@
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <link rel="stylesheet" href="css/style.css">
+<!--
+  Chart.js（グラフ描画ライブラリ）をバージョン固定で読み込む。
+  integrity は「ファイルの指紋」。CDN上のファイルが1文字でも改ざんされていたら、ブラウザが実行を拒否する。
+  defer を付けると、HTMLを読み終わってから・下の main.js より先に実行される。
+-->
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"
+        integrity="sha384-bs/nf9FbdNouRbMiFcrcZfLXYPKiPaGVGplVbv7dLGECccEXDW+S3zjqSKR5ZEaD"
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <!-- type="module" にすると import/export が使え、ファイルを分割できる -->
 <script type="module" src="js/main.js"></script>
 </head>
@@ -72,6 +80,50 @@
     </div>
 
     <div id="summary" class="summary-grid"></div>
+
+    <!-- ランキング -->
+    <section class="card">
+      <div class="section-head">
+        <h2>ランキング</h2>
+        <div class="toolbar">
+          <!-- data-* 属性に「押したら何に切り替えるか」を持たせ、JSで読み取る -->
+          <div class="segmented" id="rank-type" role="group" aria-label="ランキングの種類">
+            <button type="button" data-value="tracks" aria-pressed="true">曲</button>
+            <button type="button" data-value="artists" aria-pressed="false">アーティスト</button>
+            <button type="button" data-value="albums" aria-pressed="false">アルバム</button>
+          </div>
+          <div class="segmented" id="rank-metric" role="group" aria-label="並べ替え">
+            <button type="button" data-value="plays" aria-pressed="true">回数順</button>
+            <button type="button" data-value="ms" aria-pressed="false">時間順</button>
+          </div>
+          <label class="select-label">
+            表示
+            <select id="rank-count">
+              <option value="10">10件</option>
+              <option value="25" selected>25件</option>
+              <option value="50">50件</option>
+              <option value="100">100件</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <ol id="ranking" class="ranking"></ol>
+    </section>
+
+    <!-- 時系列 -->
+    <section class="card">
+      <div class="section-head">
+        <h2>再生時間の推移</h2>
+        <div class="toolbar">
+          <div class="segmented" id="timeline-unit" role="group" aria-label="集計単位">
+            <button type="button" data-value="monthly" aria-pressed="true">月別</button>
+            <button type="button" data-value="yearly" aria-pressed="false">年別</button>
+          </div>
+        </div>
+      </div>
+      <!-- Chart.js は親要素の大きさに合わせて描くので、高さを決めた箱で包む -->
+      <div class="chart-box"><canvas id="timeline-chart" aria-label="再生時間の推移グラフ" role="img"></canvas></div>
+    </section>
   </section>
 </main>
 
