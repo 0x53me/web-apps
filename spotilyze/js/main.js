@@ -720,7 +720,7 @@ function yearForSummary() {
 
 function drawRanking() {
   if (!state.result) return;
-  renderRanking(el.ranking, state.result.rankings, { ...state.rank, art: isArtworkEnabled(), podium: true }); // podium: 上位3位を大きく表示
+  renderRanking(el.ranking, state.result.rankings, { ...state.rank, art: isArtworkEnabled() });
   hydrateArtwork(el.ranking); // 表示中の行のジャケ写を取りに行く
 }
 
