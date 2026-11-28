@@ -246,63 +246,102 @@ main > *, #dashboard > *, .two-col > * { min-width: 0; }
 .controls { padding: 12px 16px; }
 .controls-body { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
 
-/* スマホ用の「今の条件」1行ボタン（PCでは下の @media で隠す） */
-.controls-summary {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0;
-  border: 0;
-  background: none;
+/* ---------- スマホ用：ハンバーガーメニュー ＋ 右から出てくる条件パネル ---------- */
+
+/* 右上のハンバーガーボタン（スクロールしても右上に残る）。PCでは下の @media で隠す */
+.menu-btn {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 30;
+  width: 44px; height: 44px;   /* 指で押しやすい大きさ */
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: var(--shadow);
   color: var(--text);
-  font: inherit;
-  font-size: 0.88rem;
-  text-align: left;
   cursor: pointer;
 }
-.controls-summary-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-}
-.controls-summary-action {
-  flex: none;
-  padding: 4px 12px;
-  border-radius: 999px;
+.menu-btn svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+/* 絞り込み中など、初期状態から条件を変えているときに出す小さな丸 */
+.menu-dot {
+  position: absolute;
+  top: 7px; right: 7px;
+  width: 9px; height: 9px;
+  border-radius: 50%;
   background: var(--accent);
-  color: var(--accent-text);
-  font-size: 0.8rem;
-  font-weight: 600;
+  border: 2px solid var(--surface);
 }
-.controls-summary-action::after { content: " ▼"; font-size: 0.7em; }
-.controls.is-open .controls-summary-action::after { content: " ▲"; }
 
-/* スマホ（720px 未満）：条件バーを上部に固定し、普段は1行だけ見せる */
+/* パネルの見出し（スマホだけ） */
+.drawer-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.drawer-title { margin: 0; font-size: 1.05rem; }
+.controls-summary-text {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.drawer-close {
+  margin-left: auto;
+  flex: none;
+  width: 36px; height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* パネルの後ろの暗い幕（押すと閉じる） */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 0.4);
+}
+
+/* スマホ（720px 未満）：条件バーを「右から出てくるパネル」にする */
 @media (max-width: 719.98px) {
   .controls {
-    position: sticky;
+    position: fixed;
     top: 0;
-    z-index: 10;
-    margin: 0 -16px;             /* 画面の端から端まで広げる */
-    border-radius: 0;
-    border-left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    width: min(88vw, 360px);
+    margin: 0;
+    border-radius: 16px 0 0 16px;
     border-right: 0;
-    padding: 10px 16px;
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    padding: 16px;
+    overflow-y: auto;            /* 中身が長いときはパネルの中でスクロール */
+    overscroll-behavior: contain; /* パネルをスクロールし切っても、後ろのページが動かないように */
+    transform: translateX(100%); /* 普段は画面の右外に隠しておく */
+    visibility: hidden;          /* 隠れている間は Tab キーでも選ばれないように */
+    transition: transform 0.25s ease, visibility 0s linear 0.25s;
   }
-  .controls-body { display: none; }
-  .controls.is-open .controls-body {
-    display: flex;
-    margin-top: 12px;
-    max-height: 65vh;            /* 開いても画面を埋め尽くさない。はみ出す分はバーの中でスクロール */
-    overflow-y: auto;
+  .controls.is-open {
+    transform: translateX(0);
+    visibility: visible;
+    transition: transform 0.25s ease;
   }
+  /* パネルの中では項目を縦に並べる */
+  .controls-body { flex-direction: column; align-items: stretch; gap: 18px; }
+  .controls-body .control { flex-direction: column; align-items: flex-start; }
+  .share-btn { margin-left: 0; }
+  /* パネルを開いている間は、後ろのページがスクロールしないようにする */
+  html.drawer-open { overflow: hidden; }
 }
 .control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 0.88rem; }
 .control-input { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -640,7 +679,8 @@ button.rank-title {
   .chart-box { height: 320px; }
   .dropzone { padding: 36px 16px; }
 
-  .controls-summary { display: none; } /* PCでは全項目が常に見えるので不要 */
+  /* PCでは全項目が常に上部に見えるので、ハンバーガー・パネルの見出し・暗い幕は不要 */
+  .menu-btn, .drawer-head, .drawer-backdrop { display: none !important; }
 
   /* スクロールしても期間・しきい値のバーが上に残るようにする */
   .controls {

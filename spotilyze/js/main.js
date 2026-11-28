@@ -87,7 +87,10 @@ const el = {
   shareDialog: $('share-dialog'),
   rankingSection: $('ranking-section'),
   controls: $('controls'),
-  controlsToggle: $('controls-toggle'),
+  menuBtn: $('menu-btn'),
+  menuDot: $('menu-dot'),
+  drawerClose: $('drawer-close'),
+  drawerBackdrop: $('drawer-backdrop'),
   controlsSummaryText: $('controls-summary-text'),
   shareLoading: $('share-loading'),
   shareImg: $('share-img'),
@@ -500,16 +503,38 @@ setupSegmented(el.rankMetric, (v) => { state.rank.metric = v; drawRanking(); });
 el.rankCount.addEventListener('change', () => { state.rank.count = Number(el.rankCount.value); drawRanking(); });
 setupSegmented(el.timelineUnit, (v) => { state.timelineUnit = v; drawTimeline(); });
 
-// ---------- スマホ用：条件バーの折りたたみ ----------
+// ---------- スマホ用：ハンバーガーメニューで開く条件パネル ----------
+// （PCでは CSS でハンバーガーを隠し、条件バーを上部に常に出しているので、ここは関係しない）
 
-// 「条件を変更」を押すたびに開閉する（PCでは CSS でこのボタン自体を隠しているので関係ない）
-el.controlsToggle.addEventListener('click', () => {
-  const open = !el.controls.classList.contains('is-open');
-  el.controls.classList.toggle('is-open', open);
-  el.controlsToggle.setAttribute('aria-expanded', String(open));
+function openDrawer() {
+  el.controls.classList.add('is-open');
+  el.drawerBackdrop.hidden = false;
+  document.documentElement.classList.add('drawer-open'); // 後ろのページのスクロールを止める
+  el.menuBtn.setAttribute('aria-expanded', 'true');
+  el.drawerClose.focus({ preventScroll: true }); // キーボード操作の人がすぐ操作できるように
+}
+
+function closeDrawer() {
+  if (!el.controls.classList.contains('is-open')) return;
+  el.controls.classList.remove('is-open');
+  el.drawerBackdrop.hidden = true;
+  document.documentElement.classList.remove('drawer-open');
+  el.menuBtn.setAttribute('aria-expanded', 'false');
+}
+
+el.menuBtn.addEventListener('click', () => {
+  if (el.controls.classList.contains('is-open')) closeDrawer();
+  else openDrawer();
 });
+el.drawerClose.addEventListener('click', () => { closeDrawer(); el.menuBtn.focus(); });
+el.drawerBackdrop.addEventListener('click', closeDrawer); // 暗い幕を押しても閉じる
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+// 画面を回転するなどして PC 幅になったら、パネル用の状態を片付ける
+window.matchMedia('(min-width: 720px)').addEventListener('change', (e) => { if (e.matches) closeDrawer(); });
+// 「画像で共有」を押したら、パネルを閉じてからプレビューを出す
+el.shareBtn.addEventListener('click', closeDrawer);
 
-/** 折りたたみ時に見せる1行（例：「2024年 · Paper Lanterns · 30秒以上」）を更新する */
+/** スマホのパネル見出しの下に出す「今の条件」（例：「2024年 · Paper Lanterns · 30秒以上」）を更新する */
 function updateControlsSummary() {
   const opt = el.periodYear.selectedOptions[0];
   const period = el.periodYear.value === 'custom'
@@ -521,6 +546,10 @@ function updateControlsSummary() {
   if (state.track !== null) parts.push('♪ ' + (state.track.name || ''));
   if (state.thresholdSec > 0) parts.push(`${state.thresholdSec}秒以上`);
   el.controlsSummaryText.textContent = parts.join(' · '); // 名前はユーザー由来なので textContent
+  // 初期状態から条件を変えているときは、ハンバーガーに小さな丸を出して気づけるようにする
+  const changed = state.artist !== null || state.album !== null || state.track !== null ||
+                  state.range.from !== null || state.range.to !== null || state.thresholdSec > 0;
+  el.menuDot.hidden = !changed;
 }
 
 // ---------- 集計して描画 ----------
@@ -599,6 +628,8 @@ function showDashboard(show) {
   el.dashboard.hidden = !show;
   el.guide.hidden = show;        // 読み込み後は案内を隠す
   el.resetBtn.hidden = !show;
+  el.menuBtn.hidden = !show;     // ハンバーガーはデータを読み込んだ後だけ出す（スマホのみ）
+  if (!show) closeDrawer();
   el.dropzone.classList.toggle('is-compact', show);
 }
 
