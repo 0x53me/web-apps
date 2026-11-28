@@ -64,8 +64,11 @@
       </div>
     </div>
     <p id="status" class="status" role="status" aria-live="polite"></p>
-    <!-- ファイルごとの読み込み結果（成功/スキップ理由） -->
-    <ul id="load-report" class="load-report"></ul>
+    <!-- ファイルごとの読み込み結果（成功/スキップ理由）。<details> は押すと開閉するブラウザ標準の部品で、初期状態は閉じている -->
+    <details id="load-details" class="load-details" hidden>
+      <summary id="load-summary"></summary>
+      <ul id="load-report" class="load-report"></ul>
+    </details>
   </section>
 
   <!-- ===== データ未読み込み時の案内 ===== -->
@@ -98,10 +101,10 @@
   <!-- ===== ダッシュボード（読み込み後に表示） ===== -->
   <section id="dashboard" hidden>
     <!-- 期間フィルター・しきい値：ここを変えると下のすべてのグラフが更新される -->
-    <div class="card controls" id="controls">
-      <!-- スマホだけ：今の条件を1行で見せ、押すと全項目を開く（PCでは非表示） -->
+    <div class="card controls is-open" id="controls">
+      <!-- スマホだけ：今の条件を1行で見せ、押すと全項目を開閉する（初期は開いた状態。PCでは非表示） -->
       <button id="controls-toggle" type="button" class="controls-summary"
-              aria-expanded="false" aria-controls="controls-body">
+              aria-expanded="true" aria-controls="controls-body">
         <span id="controls-summary-text" class="controls-summary-text">全期間</span>
         <span class="controls-summary-action">条件を変更</span>
       </button>

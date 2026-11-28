@@ -154,8 +154,14 @@ function draw(d, images) {
   }
 
   // ランキング2つ
-  drawList(g, 'トップ曲', d.tracks, 640, images, L, R);
-  if (d.secondLabel) drawList(g, d.secondLabel, d.second, 1250, images, L, R);
+  // 上：トップアーティスト（アーティスト絞り込み中はトップアルバム）、下：トップ曲。
+  // 曲・アルバムで絞り込み中は上のリストが無いので、トップ曲を上の位置に描く
+  if (d.secondLabel) {
+    drawList(g, d.secondLabel, d.second, 640, images, L, R);
+    drawList(g, 'トップ曲', d.tracks, 1250, images, L, R);
+  } else {
+    drawList(g, 'トップ曲', d.tracks, 640, images, L, R);
+  }
 
   // フッター
   g.textAlign = 'center';

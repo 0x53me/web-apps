@@ -57,6 +57,8 @@ const el = {
   resetBtn: $('reset-btn'),
   status: $('status'),
   loadReport: $('load-report'),
+  loadDetails: $('load-details'),
+  loadSummary: $('load-summary'),
   guide: $('guide'),
   dashboard: $('dashboard'),
   threshold: $('threshold'),
@@ -141,6 +143,7 @@ el.resetBtn.addEventListener('click', () => {
   syncRankTabs();
   renderFilterChips();
   el.loadReport.innerHTML = '';
+  el.loadDetails.hidden = true;
   destroyCharts();
   setStatus('');
   showDashboard(false);
@@ -170,6 +173,7 @@ async function handleFiles(files) {
   for (const r of records) state.records.push(r);
 
   renderLoadReport(el.loadReport, reports);
+  updateLoadSummary();
   const okCount = reports.filter(r => r.ok).length;
   const ngCount = reports.length - okCount;
   setStatus(
@@ -185,6 +189,18 @@ async function handleFiles(files) {
     showDashboard(true);
     update();
   }
+}
+
+/**
+ * 読み込んだファイルの一覧は、普段は折りたたんで1行の見出しだけ見せる。
+ * 見出しにはこれまでの合計（成功・スキップの数）を出し、押すと一覧が開く。
+ */
+function updateLoadSummary() {
+  const ok = el.loadReport.querySelectorAll('li.ok').length;
+  const ng = el.loadReport.querySelectorAll('li.ng').length;
+  el.loadSummary.textContent = `読み込んだファイル：${ok} 個` + (ng ? `（⚠ スキップ ${ng} 個）` : '');
+  el.loadDetails.hidden = ok + ng === 0;
+  el.loadDetails.open = false; // 読み込むたびに閉じた状態に戻す
 }
 
 // ---------- 期間フィルター ----------
