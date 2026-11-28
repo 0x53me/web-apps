@@ -3,19 +3,38 @@
 // -------------------------------------------------------------
 // 画面（DOM）には一切触らず、「record配列 → 集計結果オブジェクト」を作るだけ。
 // 全レコードを1回のループでなめて、必要な指標をまとめて計算する。
-// フィルターやしきい値を変えたときだけ呼ばれ、結果は描画側で使い回す。
-// （段階4で、ヒートマップ・行動分析等をこのループに追加していく）
+// 期間フィルター・しきい値を変えたときだけ呼ばれ、結果は描画側で使い回す。
 // =============================================================
+
+// reason_end（再生が終わった理由）の日本語ラベル
+const REASON_LABEL = {
+  trackdone: '最後まで再生',
+  fwdbtn: '次へボタン',
+  backbtn: '戻るボタン',
+  endplay: '再生を終了',
+  clickrow: '別の曲を選択',
+  playbtn: '再生ボタン',
+  remote: '別の端末から操作',
+  logout: 'ログアウト',
+  trackerror: '再生エラー',
+  'unexpected-exit': 'アプリの予期しない終了',
+  'unexpected-exit-while-paused': '一時停止中にアプリ終了',
+};
 
 /**
  * @param {object[]} records  parser.js が作った record の配列
  * @param {object} opts
  * @param {number} opts.thresholdMs  「1再生」とみなす最低再生時間（ミリ秒）
+ * @param {number|null} opts.from    期間の開始日（20240101 形式。null なら制限なし）
+ * @param {number|null} opts.to      期間の終了日（同上）
  */
 export function aggregate(records, opts) {
   const { thresholdMs } = opts;
+  // 制限なしのときは、どんな日付も通る値にしておく（ループ内の if を1つで済ませるため）
+  const from = opts.from ?? 0;
+  const to = opts.to ?? 99999999;
 
-  // 種別ごとの合計
+  // ---- サマリー ----
   const byKind = {
     music:   { ms: 0, plays: 0 },
     podcast: { ms: 0, plays: 0 },
@@ -27,17 +46,29 @@ export function aggregate(records, opts) {
   let firstDate = Infinity, lastDate = -Infinity;
   let uniqueTracks = 0, uniqueArtists = 0;
 
-  // ランキング用の入れ物。Map は「キー → 値」の辞書で、数十万件でも速い。
+  // ---- ランキング ----
+  // Map は「キー → 値」の辞書で、数十万件でも速い。
   // ここでは並べ替えず、合計だけ貯める（並べ替えは表示のときに行う）
   const trackMap = new Map();   // trackId → { name, artist, album, id, plays, ms }
   const artistMap = new Map();  // アーティスト名 → { name, plays, ms }
   const albumMap = new Map();   // "アーティスト\u0000アルバム" → { name, artist, plays, ms }
+  const showMap = new Map();    // 番組名 → { name, plays, ms, episodes:Set, video }
 
-  // 時系列用：月ごと・年ごとの種別別の再生時間
+  // ---- 時系列 ----
   const monthMap = new Map();   // 202405 → { music, podcast, video }（ミリ秒）
   const yearMap = new Map();    // 2024 → { music, podcast, video }
 
+  // ---- 習慣：曜日×時間帯（7×24マス）の再生時間 ----
+  // 普通の配列より速い「型付き配列」。index = 曜日 * 24 + 時
+  const heat = new Float64Array(7 * 24);
+
+  // ---- 行動（スキップ・シャッフル・終了理由は楽曲のみで数える） ----
+  let musicCount = 0, skippedCount = 0, shuffleKnown = 0, shuffleOn = 0;
+  const reasonMap = new Map();   // reason_end → 件数
+  const platformMap = new Map(); // プラットフォーム → 再生時間（全種別）
+
   for (const r of records) {
+    if (r.date < from || r.date > to) continue; // 期間フィルター
     if (r.kind === 'other') { otherCount++; continue; }
 
     const counted = r.ms >= thresholdMs; // しきい値以上なら「1再生」
@@ -47,13 +78,31 @@ export function aggregate(records, opts) {
     if (r.date > lastDate) lastDate = r.date;
     if (counted) { plays++; byKind[r.kind].plays++; }
 
-    // --- 時系列（再生時間なので、しきい値に関係なく全部足す） ---
+    // 時系列・ヒートマップ・プラットフォームは「時間」なので、しきい値に関係なく全部足す
     addKindMs(monthMap, r.y * 100 + r.mo, r.kind, r.ms);
     addKindMs(yearMap, r.y, r.kind, r.ms);
+    heat[r.dow * 24 + r.hour] += r.ms;
+    platformMap.set(r.platform, (platformMap.get(r.platform) || 0) + r.ms);
 
-    // --- ランキング（楽曲のみ） ---
-    if (r.kind !== 'music') continue;
     const p = counted ? 1 : 0;
+
+    // --- ポッドキャスト・動画の番組 ---
+    if (r.kind !== 'music') {
+      if (r.show) {
+        let s = showMap.get(r.show);
+        if (!s) { s = { name: r.show, plays: 0, ms: 0, episodes: new Set(), video: false }; showMap.set(r.show, s); }
+        s.plays += p; s.ms += r.ms;
+        if (r.episode) s.episodes.add(r.episode);
+        if (r.kind === 'video') s.video = true;
+      }
+      continue;
+    }
+
+    // --- ここから楽曲のみ ---
+    musicCount++;
+    if (r.skipped) skippedCount++;
+    if (r.shuffle !== null) { shuffleKnown++; if (r.shuffle) shuffleOn++; }
+    reasonMap.set(r.reasonEnd, (reasonMap.get(r.reasonEnd) || 0) + 1);
 
     if (r.trackId) {
       let t = trackMap.get(r.trackId);
@@ -95,10 +144,26 @@ export function aggregate(records, opts) {
       tracks: [...trackMap.values()],
       artists: [...artistMap.values()],
       albums: [...albumMap.values()],
+      // Set は表示に要らないので、エピソード数（数値）に変えて返す
+      shows: [...showMap.values()].map(s => ({ name: s.name, plays: s.plays, ms: s.ms, episodes: s.episodes.size, video: s.video })),
     },
     timeline: {
       monthly: hasData ? fillMonths(monthMap, firstDate, lastDate) : [],
       yearly: hasData ? fillYears(yearMap, firstDate, lastDate) : [],
+    },
+    heatmap: heat,
+    behavior: {
+      musicCount,
+      skippedCount,
+      shuffleKnown,
+      shuffleOn,
+      // 件数の多い順に並べ、日本語ラベルを付ける
+      reasons: [...reasonMap.entries()]
+        .map(([key, count]) => ({ key, label: REASON_LABEL[key] || key, count }))
+        .sort((a, b) => b.count - a.count),
+      platforms: [...platformMap.entries()]
+        .map(([name, ms]) => ({ name, ms }))
+        .sort((a, b) => b.ms - a.ms),
     },
   };
 }
@@ -148,6 +213,19 @@ export function topN(items, metric, n) {
     .slice(0, n);
 }
 
+/** 全レコードの最初と最後の日付（期間フィルターの選択範囲に使う） */
+export function dateBounds(records) {
+  let min = Infinity, max = -Infinity;
+  const years = new Set();
+  for (const r of records) {
+    if (r.kind === 'other') continue;
+    if (r.date < min) min = r.date;
+    if (r.date > max) max = r.date;
+    years.add(r.y);
+  }
+  return { min, max, years: [...years].sort((a, b) => b - a) }; // 年は新しい順
+}
+
 /** 20240501 → { y: 2024, m: 5, d: 1 } */
 export function splitDate(num) {
   return { y: Math.floor(num / 10000), m: Math.floor(num / 100) % 100, d: num % 100 };
@@ -159,4 +237,14 @@ export function daysBetween(a, b) {
   const msA = Date.UTC(A.y, A.m - 1, A.d);
   const msB = Date.UTC(B.y, B.m - 1, B.d);
   return Math.round((msB - msA) / 86400000) + 1;
+}
+
+/** 20240501 ⇔ "2024-05-01"（<input type="date"> の値の形式） */
+export function dateToInput(num) {
+  const { y, m, d } = splitDate(num);
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+export function inputToDate(str) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+  return m ? Number(m[1] + m[2] + m[3]) : null;
 }

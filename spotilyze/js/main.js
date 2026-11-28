@@ -6,8 +6,11 @@
 // =============================================================
 
 import { parseFiles } from './parser.js';
-import { aggregate } from './analyze.js';
-import { renderSummary, renderLoadReport, renderRanking, renderTimeline, destroyCharts, fmtInt } from './charts.js';
+import { aggregate, dateBounds, dateToInput, inputToDate } from './analyze.js';
+import {
+  renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap,
+  renderBehaviorStats, renderHBar, foldOther, destroyCharts, fmtInt, fmtHoursMin,
+} from './charts.js';
 
 // ---------- アプリの状態 ----------
 const state = {
@@ -16,6 +19,9 @@ const state = {
   seenKeys: new Set(),    // 読み込み済みレコードのキー（重複除外用）
   thresholdSec: 30,       // 「1再生」のしきい値（秒）
   result: null,           // 最新の集計結果（表示の切り替えではこれを使い回す）
+  bounds: null,           // データ全体の最初・最後の日付と、含まれる年
+  range: { from: null, to: null }, // 期間フィルター（null = 制限なし）
+  hasShows: false,        // ポッドキャスト・動画のデータがあるか
   // 表示の設定（変えても再集計しない）
   rank: { type: 'tracks', metric: 'plays', count: 25 },
   timelineUnit: 'monthly',
@@ -40,6 +46,16 @@ const el = {
   ranking: $('ranking'),
   timelineUnit: $('timeline-unit'),
   timelineChart: $('timeline-chart'),
+  periodYear: $('period-year'),
+  periodFrom: $('period-from'),
+  periodTo: $('period-to'),
+  heatmap: $('heatmap'),
+  heatmapPeak: $('heatmap-peak'),
+  behaviorStats: $('behavior-stats'),
+  reasonChart: $('reason-chart'),
+  platformChart: $('platform-chart'),
+  podcastSection: $('podcast-section'),
+  podcastRanking: $('podcast-ranking'),
 };
 
 // ---------- ファイルの受け取り ----------
@@ -83,6 +99,7 @@ el.resetBtn.addEventListener('click', () => {
   state.seenNames.clear();
   state.seenKeys.clear();
   state.result = null;
+  state.range = { from: null, to: null };
   el.loadReport.innerHTML = '';
   destroyCharts();
   setStatus('');
@@ -116,9 +133,77 @@ async function handleFiles(files) {
   );
 
   if (state.records.length > 0) {
+    state.hasShows = state.records.some(r => r.kind === 'podcast' || r.kind === 'video');
+    setupPeriodOptions();
     showDashboard(true);
     update();
   }
+}
+
+// ---------- 期間フィルター ----------
+
+/** データを読み込んだあと、年の選択肢と日付入力の範囲を用意する */
+function setupPeriodOptions() {
+  state.bounds = dateBounds(state.records);
+  const { min, max, years } = state.bounds;
+
+  // 年の選択肢を作り直す（「全期間」と「指定した期間」は残す）
+  for (const opt of [...el.periodYear.options]) {
+    if (opt.value !== 'all' && opt.value !== 'custom') opt.remove();
+  }
+  const customOpt = el.periodYear.querySelector('option[value="custom"]');
+  for (const y of years) {
+    el.periodYear.insertBefore(new Option(`${y}年`, String(y)), customOpt);
+  }
+
+  // カレンダーで選べる範囲をデータの期間に合わせる
+  for (const input of [el.periodFrom, el.periodTo]) {
+    input.min = dateToInput(min);
+    input.max = dateToInput(max);
+  }
+  // データを追加したときは、選んでいた期間を保ったまま表示を合わせる
+  syncPeriodInputs();
+}
+
+/** state.range の内容を、セレクトと日付入力に反映する */
+function syncPeriodInputs() {
+  const { min, max } = state.bounds;
+  const from = state.range.from ?? min;
+  const to = state.range.to ?? max;
+  el.periodFrom.value = dateToInput(from);
+  el.periodTo.value = dateToInput(to);
+
+  // 今の期間が「全期間」「ある年の1年間」のどれかに当たるか調べる
+  let sel = 'custom';
+  if (state.range.from === null && state.range.to === null) sel = 'all';
+  else if (Math.floor(from / 10000) === Math.floor(to / 10000) &&
+           from % 10000 === 101 && to % 10000 === 1231) sel = String(Math.floor(from / 10000));
+  el.periodYear.value = sel;
+  el.periodYear.querySelector('option[value="custom"]').hidden = sel !== 'custom';
+}
+
+// 年を選んだ → その年の 1/1〜12/31 にする
+el.periodYear.addEventListener('change', () => {
+  const v = el.periodYear.value;
+  if (v === 'all') state.range = { from: null, to: null };
+  else if (v !== 'custom') state.range = { from: Number(v) * 10000 + 101, to: Number(v) * 10000 + 1231 };
+  syncPeriodInputs();
+  update();
+});
+
+// 日付を直接入力した → 指定した期間にする
+for (const input of [el.periodFrom, el.periodTo]) {
+  input.addEventListener('change', () => {
+    let from = inputToDate(el.periodFrom.value);
+    let to = inputToDate(el.periodTo.value);
+    if (from === null || to === null) return; // 入力途中などで日付が不完全なときは何もしない
+    if (from > to) [from, to] = [to, from];   // 開始と終了が逆なら入れ替える
+    // データの全期間と同じなら「全期間」扱いにする
+    const { min, max } = state.bounds;
+    state.range = (from <= min && to >= max) ? { from: null, to: null } : { from, to };
+    syncPeriodInputs();
+    update();
+  });
 }
 
 // ---------- 設定の変更 ----------
@@ -161,10 +246,32 @@ setupSegmented(el.timelineUnit, (v) => { state.timelineUnit = v; drawTimeline();
 
 /** 現在の state で集計し直して、画面を全部更新する（データ・しきい値が変わったときだけ） */
 function update() {
-  state.result = aggregate(state.records, { thresholdMs: state.thresholdSec * 1000 });
-  renderSummary(el.summary, state.result.summary, state.thresholdSec);
+  state.result = aggregate(state.records, {
+    thresholdMs: state.thresholdSec * 1000,
+    from: state.range.from,
+    to: state.range.to,
+  });
+  const res = state.result;
+  renderSummary(el.summary, res.summary, state.thresholdSec);
   drawRanking();
   drawTimeline();
+  renderHeatmap(el.heatmap, el.heatmapPeak, res.heatmap);
+  renderBehaviorStats(el.behaviorStats, res.behavior);
+
+  // ポッドキャスト：データ全体に番組が1つも無ければ、セクションごと隠す
+  el.podcastSection.hidden = !state.hasShows;
+  if (state.hasShows) {
+    renderRanking(el.podcastRanking, res.rankings, { type: 'shows', metric: 'ms', count: 20 });
+  }
+
+  if (typeof Chart === 'undefined') return; // Chart.js が無いときは drawTimeline でメッセージ済み
+  const total = res.behavior.musicCount;
+  renderHBar('reason', el.reasonChart,
+    foldOther(res.behavior.reasons.map(r => ({ label: r.label, value: r.count })), 7),
+    (v) => `${fmtInt(v)} 回（${total ? (v / total * 100).toFixed(1) : 0}%）`);
+  renderHBar('platform', el.platformChart,
+    foldOther(res.behavior.platforms.map(p => ({ label: p.name, value: +(p.ms / 3600000).toFixed(2) })), 7),
+    (v) => fmtHoursMin(v * 3600000));
 }
 
 function drawRanking() {

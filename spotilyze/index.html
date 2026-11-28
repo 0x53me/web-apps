@@ -69,7 +69,21 @@
 
   <!-- ===== ダッシュボード（読み込み後に表示） ===== -->
   <section id="dashboard" hidden>
+    <!-- 期間フィルター・しきい値：ここを変えると下のすべてのグラフが更新される -->
     <div class="card controls">
+      <div class="control">
+        <label for="period-year">期間</label>
+        <select id="period-year">
+          <option value="all">全期間</option>
+          <!-- 年の選択肢は、データを読み込んだあと JS で追加する -->
+          <option value="custom" hidden>指定した期間</option>
+        </select>
+        <span class="control-input">
+          <input id="period-from" type="date" aria-label="開始日">
+          〜
+          <input id="period-to" type="date" aria-label="終了日">
+        </span>
+      </div>
       <label class="control">
         「1再生」とみなす最低再生時間
         <span class="control-input">
@@ -123,6 +137,49 @@
       </div>
       <!-- Chart.js は親要素の大きさに合わせて描くので、高さを決めた箱で包む -->
       <div class="chart-box"><canvas id="timeline-chart" aria-label="再生時間の推移グラフ" role="img"></canvas></div>
+    </section>
+
+    <!-- 習慣：曜日×時間帯ヒートマップ -->
+    <section class="card">
+      <div class="section-head">
+        <h2>聴く時間帯</h2>
+        <p class="section-note">曜日 × 開始時刻（日本時間）ごとの再生時間</p>
+      </div>
+      <p id="heatmap-peak" class="headline"></p>
+      <div class="heatmap-scroll">
+        <div id="heatmap" class="heatmap" role="table" aria-label="曜日×時間帯の再生時間"></div>
+      </div>
+      <div class="heat-legend" aria-hidden="true">
+        少ない <span class="heat-legend-bar"></span> 多い
+      </div>
+    </section>
+
+    <!-- 行動 -->
+    <section class="card">
+      <div class="section-head">
+        <h2>聴き方のクセ</h2>
+        <p class="section-note">楽曲のみで集計（プラットフォームは全種別）</p>
+      </div>
+      <div id="behavior-stats" class="summary-grid behavior-stats"></div>
+      <div class="two-col">
+        <div>
+          <h3 class="sub-head">再生が終わった理由</h3>
+          <div class="chart-box" id="reason-box"><canvas id="reason-chart" role="img" aria-label="再生が終わった理由の内訳"></canvas></div>
+        </div>
+        <div>
+          <h3 class="sub-head">プラットフォーム（再生時間）</h3>
+          <div class="chart-box" id="platform-box"><canvas id="platform-chart" role="img" aria-label="プラットフォーム別の再生時間"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ポッドキャスト（データがあるときだけ表示） -->
+    <section class="card" id="podcast-section" hidden>
+      <div class="section-head">
+        <h2>ポッドキャスト番組ランキング</h2>
+        <p class="section-note">再生時間順・上位20番組（動画番組を含む）</p>
+      </div>
+      <ol id="podcast-ranking" class="ranking"></ol>
     </section>
   </section>
 </main>

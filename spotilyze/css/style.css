@@ -16,10 +16,12 @@
   --ok: #14a36b;
   --ng: #d64545;
   --radius: 12px;
-  /* グラフの色（種別ごと）。JS（charts.js）からもこの値を読む */
-  --chart-1: #14a36b;  /* 楽曲 */
-  --chart-2: #6c63d9;  /* ポッドキャスト */
-  --chart-3: #e08a1e;  /* 動画 */
+  /* グラフの色（種別ごと）。JS（charts.js）からもこの値を読む。
+     色覚の違いがあっても見分けやすいよう検証済みの組み合わせ（青・オレンジ・水色） */
+  --chart-1: #2a78d6;  /* 楽曲 */
+  --chart-2: #eb6834;  /* ポッドキャスト */
+  --chart-3: #1baf7a;  /* 動画 */
+  --heat: #2a78d6;     /* ヒートマップの「多い」側の色（1色の濃淡で量を表す） */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -33,9 +35,10 @@
     --accent-text: #0b1a12;
     --ok: #2fd48a;
     --ng: #ff6b6b;
-    --chart-1: #2fd48a;
-    --chart-2: #9d97ff;
-    --chart-3: #f2a640;
+    --chart-1: #3987e5;
+    --chart-2: #d95926;
+    --chart-3: #199e70;
+    --heat: #6da7ec;
   }
 }
 
@@ -147,11 +150,23 @@ h2 { margin: 0 0 8px; font-size: 1.15rem; }
 
 /* ---------- ダッシュボード ---------- */
 #dashboard { display: grid; gap: 16px; }
+/* Grid の子要素は「中身の幅より縮まない」のが初期設定。
+   それだとヒートマップ等の広い中身にカードごと押し広げられ、スマホで横にはみ出すので、縮めるのを許可する */
+main > *, #dashboard > *, .two-col > * { min-width: 0; }
 #dashboard[hidden] { display: none; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
 .control { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.9rem; }
 .control-input { display: inline-flex; align-items: center; gap: 6px; }
+.control select, .control input[type="date"] {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
 .control input[type="number"] {
   width: 5em;
   font: inherit;
@@ -242,3 +257,61 @@ a.rank-title:hover { color: var(--accent); text-decoration: underline; }
 
 /* ---------- グラフ ---------- */
 .chart-box { position: relative; height: 320px; }
+
+.section-note { margin: 0; font-size: 0.8rem; color: var(--muted); }
+.headline { margin: 0 0 12px; font-weight: 600; }
+.sub-head { margin: 0 0 8px; font-size: 0.9rem; font-weight: 600; }
+
+/* 2列並び（スマホでは1列に落ちる） */
+.two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px 24px;
+  margin-top: 16px;
+}
+
+/* 行動のスタット（カードの中にあるので、枠なしで背景色だけ） */
+.behavior-stats { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.stat-inner { background: var(--bg); border-radius: 10px; padding: 12px 16px; }
+
+/* ---------- ヒートマップ ---------- */
+/* 狭い画面では、ページ全体ではなくヒートマップの中だけ横スクロールさせる */
+.heatmap-scroll { overflow-x: auto; }
+.heatmap {
+  display: grid;
+  grid-template-columns: 2em repeat(24, minmax(14px, 1fr)); /* 曜日ラベル ＋ 24時間 */
+  gap: 2px;
+  min-width: 380px;
+}
+.heat-hour, .heat-dow, .heat-corner {
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.heat-hour { text-align: left; }
+.heat-dow { display: flex; align-items: center; }
+.heat-cell {
+  aspect-ratio: 1;           /* 正方形にする */
+  border-radius: 3px;
+  /* --v（0〜1）が大きいほど --heat の色が濃くなる。0 のときは背景に近い薄い色 */
+  background: color-mix(in srgb, var(--heat) calc(var(--v, 0) * 100%), var(--bg));
+  outline: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  outline-offset: -1px;
+}
+.heat-cell:hover { outline: 2px solid var(--text); }
+.heat-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.heat-legend-bar {
+  width: 120px;
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(to right, var(--bg), var(--heat));
+  border: 1px solid var(--border);
+}

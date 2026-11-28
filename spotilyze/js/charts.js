@@ -115,6 +115,7 @@ export function renderRanking(listEl, rankings, view) {
     sub.className = 'rank-sub';
     if (view.type === 'tracks') sub.textContent = [item.artist, item.album].filter(Boolean).join(' · ');
     if (view.type === 'albums') sub.textContent = item.artist || '';
+    if (view.type === 'shows') sub.textContent = `${fmtInt(item.episodes)} エピソード` + (item.video ? ' · 動画あり' : '');
 
     // 値の大きさを表すバー（幅は JS から style.width で指定）
     const bar = document.createElement('span');
@@ -164,7 +165,9 @@ function cssVar(name) {
  */
 export function renderTimeline(canvas, rows) {
   const labels = rows.map(r => r.label);
+  // 色は「種別」に固定で結びつける（期間を変えて種別が減っても、色が入れ替わらないように）
   const colors = { music: cssVar('--chart-1'), podcast: cssVar('--chart-2'), video: cssVar('--chart-3') };
+  const surface = cssVar('--surface');
   // データがある種別だけをグラフに出す（ポッドキャストを聴かない人には凡例も出さない）
   const datasets = Object.keys(KIND_LABEL)
     .filter(k => rows.some(r => r[k] > 0))
@@ -172,7 +175,10 @@ export function renderTimeline(canvas, rows) {
       label: KIND_LABEL[k],
       data: rows.map(r => +(r[k] / 3600000).toFixed(2)), // ミリ秒 → 時間
       backgroundColor: colors[k],
-      borderRadius: 3,
+      borderColor: surface,           // 積み上げの境目に背景色の細い隙間を入れて、色の区切りを見やすく
+      borderWidth: { top: 2 },
+      borderRadius: 4,
+      borderSkipped: 'start',
       stack: 'total',
     }));
 
@@ -208,6 +214,136 @@ export function renderTimeline(canvas, rows) {
       },
     },
   });
+}
+
+// ---------- 横棒グラフ（終了理由・プラットフォーム） ----------
+
+/**
+ * 1系列の横棒グラフ。項目名が長くても読みやすいので、内訳にはドーナツより横棒を使う。
+ * @param {string} key  グラフを覚えておくための名前
+ * @param {HTMLCanvasElement} canvas
+ * @param {{label: string, value: number}[]} items  大きい順に並んだ項目
+ * @param {(v: number) => string} format  ツールチップの表示形式
+ */
+export function renderHBar(key, canvas, items, format) {
+  // 項目数に合わせて高さを変える（1本あたり 30px ＋ 軸のぶん）
+  canvas.parentElement.style.height = (items.length * 30 + 40) + 'px';
+  const labels = items.map(i => i.label);
+  const data = items.map(i => i.value);
+
+  if (charts[key]) {
+    charts[key].data.labels = labels;
+    charts[key].data.datasets[0].data = data;
+    charts[key].options.plugins.tooltip.callbacks.label = (ctx) => format(ctx.parsed.x);
+    charts[key].update();
+    return;
+  }
+
+  const text = cssVar('--muted'), grid = cssVar('--border');
+  charts[key] = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ data, backgroundColor: cssVar('--chart-1'), borderRadius: 4, borderSkipped: 'start', barPercentage: 0.7 }],
+    },
+    options: {
+      indexAxis: 'y',              // 横向きの棒グラフにする
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 300 },
+      scales: {
+        x: { ticks: { color: text, maxTicksLimit: 5 }, grid: { color: grid }, beginAtZero: true },
+        y: { ticks: { color: cssVar('--text') }, grid: { display: false } },
+      },
+      plugins: {
+        legend: { display: false }, // 1系列なので凡例は不要（見出しが内容を表している）
+        tooltip: { callbacks: { label: (ctx) => format(ctx.parsed.x) } },
+      },
+    },
+  });
+}
+
+/**
+ * 項目が多すぎると読めないので、上位 n 件＋「その他」にまとめる
+ * @param {{label: string, value: number}[]} items  大きい順
+ */
+export function foldOther(items, n) {
+  if (items.length <= n) return items;
+  const head = items.slice(0, n - 1);
+  const rest = items.slice(n - 1).reduce((s, i) => s + i.value, 0);
+  return [...head, { label: 'その他', value: rest }];
+}
+
+// ---------- ヒートマップ ----------
+
+const DOW_LABEL = ['日', '月', '火', '水', '木', '金', '土'];
+const DOW_ORDER = [1, 2, 3, 4, 5, 6, 0]; // 表示は月曜始まり
+
+/**
+ * 曜日×時間帯のヒートマップを CSS Grid で描く（Chart.js には標準のヒートマップが無いため）
+ * マスの濃さは CSS 変数 --v（0〜1）で指定し、色の計算は CSS に任せる。
+ * @param {HTMLElement} gridEl
+ * @param {HTMLElement} peakEl  「最も聴いている時間帯」を表示する要素
+ * @param {Float64Array} heat   index = 曜日 * 24 + 時 の再生時間（ミリ秒）
+ */
+export function renderHeatmap(gridEl, peakEl, heat) {
+  let max = 0, maxIdx = -1;
+  for (let i = 0; i < heat.length; i++) if (heat[i] > max) { max = heat[i]; maxIdx = i; }
+
+  const frag = document.createDocumentFragment(); // まとめて追加すると描画が1回で済む
+  // 1行目：時刻の見出し（3時間おきに数字を出す）
+  frag.append(cell('heat-corner', ''));
+  for (let h = 0; h < 24; h++) frag.append(cell('heat-hour', h % 3 === 0 ? String(h) : ''));
+
+  for (const dow of DOW_ORDER) {
+    frag.append(cell('heat-dow', DOW_LABEL[dow]));
+    for (let h = 0; h < 24; h++) {
+      const ms = heat[dow * 24 + h];
+      const c = cell('heat-cell', '');
+      // 平方根をとると、少ない時間帯の差も見えやすくなる（多い所だけ真っ黒になるのを防ぐ）
+      const v = max > 0 ? Math.sqrt(ms / max) : 0;
+      c.style.setProperty('--v', v.toFixed(3));
+      c.title = `${DOW_LABEL[dow]}曜 ${h}時台：${fmtHoursMin(ms)}`; // マウスを乗せると表示
+      c.setAttribute('role', 'cell');
+      c.setAttribute('aria-label', c.title);
+      frag.append(c);
+    }
+  }
+  gridEl.replaceChildren(frag);
+
+  if (maxIdx >= 0) {
+    const dow = Math.floor(maxIdx / 24), h = maxIdx % 24;
+    peakEl.textContent = `いちばん聴いているのは ${DOW_LABEL[dow]}曜日の ${h}時台（${fmtHoursMin(max)}）`;
+  } else {
+    peakEl.textContent = 'この期間のデータがありません';
+  }
+}
+
+function cell(className, text) {
+  const d = document.createElement('div');
+  d.className = className;
+  d.textContent = text;
+  return d;
+}
+
+// ---------- 行動のサマリー ----------
+
+export function renderBehaviorStats(container, b) {
+  const pct = (a, n) => n > 0 ? (a / n * 100).toFixed(1) + '%' : '—';
+  const cards = [
+    { label: 'スキップ率', value: pct(b.skippedCount, b.musicCount),
+      sub: `${fmtInt(b.musicCount)} 回中 ${fmtInt(b.skippedCount)} 回スキップ` },
+    { label: 'シャッフル率', value: pct(b.shuffleOn, b.shuffleKnown),
+      sub: b.shuffleKnown < b.musicCount
+        ? `記録のある ${fmtInt(b.shuffleKnown)} 回のうち`
+        : `${fmtInt(b.shuffleKnown)} 回のうち ${fmtInt(b.shuffleOn)} 回` },
+  ];
+  container.innerHTML = cards.map(c => `
+    <article class="stat stat-inner">
+      <h3 class="stat-label">${c.label}</h3>
+      <p class="stat-value">${c.value}</p>
+      <p class="stat-sub">${c.sub}</p>
+    </article>`).join('');
 }
 
 /** データをリセットしたとき、グラフを破棄する */
