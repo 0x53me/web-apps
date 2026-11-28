@@ -12,6 +12,7 @@ import {
   renderBehaviorStats, renderHBar, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
 } from './charts.js';
 import { isArtworkEnabled, setArtworkEnabled, hydrateArtwork } from './artwork.js';
+import { buildShareData, renderShareImage } from './share.js';
 
 // Chart.js 全体の見た目をページの色に合わせる
 applyChartTheme();
@@ -81,6 +82,12 @@ const el = {
   artistCard: $('artist-card'),
   artworkToggle: $('artwork-toggle'),
   artworkDialog: $('artwork-dialog'),
+  shareBtn: $('share-btn'),
+  shareDialog: $('share-dialog'),
+  shareLoading: $('share-loading'),
+  shareImg: $('share-img'),
+  shareSave: $('share-save'),
+  shareSend: $('share-send'),
 };
 
 // ---------- ファイルの受け取り ----------
@@ -331,6 +338,64 @@ el.artworkDialog.addEventListener('close', () => {
   setArtworkEnabled(true);
   el.artworkToggle.checked = true;
   if (state.result) render();
+});
+
+// ---------- 共有画像 ----------
+
+let shareFile = null;  // 作った PNG（File 形式。共有メニューに渡すため）
+let shareUrl = null;   // プレビュー表示用の一時URL（blob:～）
+let shareJob = 0;      // 作成中にもう一度押されたとき、古い結果を捨てるための番号
+
+el.shareBtn.addEventListener('click', async () => {
+  if (!state.result) return;
+  const job = ++shareJob;
+  // プレビューを「作成中」の状態にして開く
+  el.shareImg.hidden = true;
+  el.shareLoading.hidden = false;
+  el.shareSave.disabled = true;
+  el.shareSend.disabled = true;
+  el.shareDialog.showModal();
+
+  const blob = await renderShareImage(buildShareData(state.result, state.artist));
+  if (job !== shareJob) return; // 途中で作り直しが始まっていたら、この結果は使わない
+
+  const d = new Date();
+  const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  shareFile = new File([blob], `spotilyze-${stamp}.png`, { type: 'image/png' });
+  if (shareUrl) URL.revokeObjectURL(shareUrl); // 前の一時URLはメモリから解放
+  shareUrl = URL.createObjectURL(blob);
+
+  el.shareImg.src = shareUrl;
+  el.shareImg.hidden = false;
+  el.shareLoading.hidden = true;
+  el.shareSave.disabled = false;
+  // 共有メニュー（スマホの「共有」など）でファイルを送れるブラウザでだけ「共有」ボタンを出す
+  const canShare = !!navigator.canShare && navigator.canShare({ files: [shareFile] });
+  el.shareSend.hidden = !canShare;
+  el.shareSend.disabled = !canShare;
+});
+
+/** PNG をダウンロードする（見えないリンクを作ってクリックする定番の方法） */
+function saveShareImage() {
+  if (!shareUrl) return;
+  const a = document.createElement('a');
+  a.href = shareUrl;
+  a.download = shareFile.name;
+  a.click();
+}
+el.shareSave.addEventListener('click', saveShareImage);
+
+el.shareSend.addEventListener('click', async () => {
+  try {
+    await navigator.share({ files: [shareFile], title: 'Spotilyze' });
+  } catch (e) {
+    // ユーザーが共有メニューを閉じた（AbortError）ときは何もしない。それ以外の失敗は保存に切り替える
+    if (e.name !== 'AbortError') saveShareImage();
+  }
+});
+
+el.shareDialog.addEventListener('click', (e) => {
+  if (e.target.closest('[data-close]')) el.shareDialog.close();
 });
 
 // ---------- 設定の変更 ----------

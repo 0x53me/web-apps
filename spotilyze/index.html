@@ -15,7 +15,7 @@
     … ジャケ写を表示するため。ユーザーがスイッチを ON にしたときだけ、表示中の曲のIDを問い合わせる
 -->
 <meta http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self'; img-src 'self' data: https://*.spotifycdn.com https://i.scdn.co; connect-src 'self' https://open.spotify.com; form-action 'none'; base-uri 'none'">
+      content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self'; img-src 'self' data: blob: https://*.spotifycdn.com https://i.scdn.co; connect-src 'self' https://open.spotify.com; form-action 'none'; base-uri 'none'">
 <!-- 外部に通信するとき「どのページから来たか」を送らない -->
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
@@ -137,6 +137,7 @@
           秒以上
         </span>
       </label>
+      <button id="share-btn" type="button" class="btn btn-primary share-btn">画像で共有</button>
     </div>
 
     <!-- アーティストで絞り込んでいるときだけ出る見出しカード -->
@@ -247,6 +248,21 @@
   <div class="dialog-actions">
     <button type="button" class="btn" data-close="cancel">やめる</button>
     <button type="button" class="btn btn-primary" data-close="ok">ON にする</button>
+  </div>
+</dialog>
+
+<!-- 共有画像のプレビュー -->
+<dialog id="share-dialog" class="dialog share-dialog" aria-labelledby="share-dialog-title">
+  <h2 id="share-dialog-title">共有用の画像</h2>
+  <p class="note" id="share-note">今選んでいる期間・アーティストの内容で作成します。</p>
+  <div class="share-preview">
+    <p id="share-loading" class="status is-busy">画像を作成中…</p>
+    <img id="share-img" alt="共有用のまとめ画像のプレビュー" hidden>
+  </div>
+  <div class="dialog-actions">
+    <button type="button" class="btn" data-close="close">閉じる</button>
+    <button type="button" class="btn" id="share-save" disabled>保存</button>
+    <button type="button" class="btn btn-primary" id="share-send" disabled hidden>共有</button>
   </div>
 </dialog>
 
