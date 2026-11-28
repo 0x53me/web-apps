@@ -80,6 +80,7 @@ export function renderSummary(container, s, thresholdSec) {
 export function renderRanking(listEl, rankings, view) {
   const items = topN(rankings[view.type], view.metric, view.count);
   listEl.replaceChildren(); // 中身を空にする
+  listEl.classList.toggle('is-podium', !!view.podium); // 上位を大きくするリストの目印（CSSで列幅を揃える）
 
   if (items.length === 0) {
     const li = document.createElement('li');

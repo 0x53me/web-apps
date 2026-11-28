@@ -690,15 +690,17 @@ button.rank-title {
 .ranking .empty { color: var(--muted); padding: 8px 0; }
 
 /* 上位を大きく：1位は特大（.is-top1）、2・3位は中くらい（.is-top3）。4位以降はふつうの行 */
-.rank-item.is-top3 { padding: 12px 0; gap: 12px; }
-.rank-item.is-top3.has-art { grid-template-columns: 2em 56px 1fr auto; }
+/* 文字の位置を揃えるため、どの行も「順位 | 画像の枠」の幅とすき間を1位に合わせる。小さい画像は枠の中央に置く */
+.ranking.is-podium .rank-item { gap: 14px; }
+.ranking.is-podium .rank-item.has-art { grid-template-columns: 2em 72px 1fr auto; }
+.ranking.is-podium .art { justify-self: center; }
+.rank-item.is-top3 { padding: 12px 0; }
 .rank-item.is-top3 .art { width: 56px; height: 56px; font-size: 1.2rem; }
 .rank-item.is-top3 .rank-no { font-size: 1.25rem; }
 .rank-item.is-top3 .rank-title { font-size: 1.05rem; }
 .rank-item.is-top3 .rank-value strong { font-size: 1.05rem; }
 
-.rank-item.is-top1 { padding: 14px 0 16px; gap: 14px; }
-.rank-item.is-top1.has-art { grid-template-columns: 2em 72px 1fr auto; }
+.rank-item.is-top1 { padding: 14px 0 16px; }
 .rank-item.is-top1 .art { width: 72px; height: 72px; border-radius: 8px; font-size: 1.5rem; }
 .rank-item.is-top1 .art.is-round { border-radius: 50%; }
 .rank-item.is-top1 .rank-no { font-size: 1.75rem; color: var(--accent-ink); letter-spacing: -0.02em; }
@@ -861,10 +863,10 @@ button.rank-title {
   .segmented button { padding: 4px 10px; }
   .rank-item { gap: 8px; }
   /* 狭い画面では大きい行を少し控えめにして、曲名が読める幅を残す */
-  .rank-item.is-top1.has-art { grid-template-columns: 1.6em 60px 1fr auto; }
+  .ranking.is-podium .rank-item { gap: 10px; }
+  .ranking.is-podium .rank-item.has-art { grid-template-columns: 1.6em 60px 1fr auto; }
   .rank-item.is-top1 .art { width: 60px; height: 60px; }
   .rank-item.is-top1 .rank-title { font-size: 1.1rem; }
-  .rank-item.is-top3.has-art { grid-template-columns: 1.6em 48px 1fr auto; }
   .rank-item.is-top3 .art { width: 48px; height: 48px; }
 }
 
