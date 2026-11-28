@@ -248,6 +248,54 @@ main > *, #dashboard > *, .two-col > * { min-width: 0; }
   color: var(--text);
 }
 .control input[type="number"] { width: 5em; }
+.control input[type="search"] { width: 13em; max-width: 100%; }
+
+/* アーティスト絞り込み中の「チップ」（名前 ＋ ✕ボタン） */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 2px 4px 2px 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14em; }
+.chip-clear {
+  width: 28px; height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent-text) 15%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.chip-clear:hover { background: color-mix(in srgb, var(--accent-text) 30%, transparent); }
+
+/* アーティストの見出しカード */
+.artist-card { display: flex; align-items: center; gap: 16px; }
+.artist-avatar {
+  flex: none;
+  width: 72px; height: 72px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
+  color: var(--accent);
+  font-size: 1.8rem;
+  font-weight: 700;
+  overflow: hidden;
+}
+.artist-body { min-width: 0; }
+.artist-label { margin: 0; font-size: 0.75rem; color: var(--muted); }
+.artist-name { margin: 0 0 6px; font-size: 1.4rem; overflow-wrap: anywhere; }
+.artist-facts { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.artist-facts dt { font-size: 0.72rem; color: var(--muted); }
+.artist-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* サマリー：データ期間の1行 ＋ 4枚のカード（スマホ2列・PC4列） */
 .summary-grid {
@@ -306,6 +354,7 @@ main > *, #dashboard > *, .two-col > * { min-width: 0; }
   white-space: nowrap;
 }
 .segmented button:hover { color: var(--text); }
+.segmented button:disabled { opacity: 0.4; cursor: not-allowed; }
 .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); font-weight: 600; }
 
 .select-label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; color: var(--muted); }
@@ -335,7 +384,17 @@ main > *, #dashboard > *, .two-col > * { min-width: 0; }
 .rank-body { min-width: 0; display: grid; gap: 2px; } /* min-width:0 で長い曲名を「…」で省略できる */
 .rank-title, .rank-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-title { font-weight: 600; color: var(--text); text-decoration: none; }
-a.rank-title:hover { color: var(--accent); text-decoration: underline; }
+a.rank-title:hover, button.rank-title:hover { color: var(--accent); text-decoration: underline; }
+/* アーティスト名はボタンだが、見た目は文字のままにする */
+button.rank-title {
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
 .rank-sub { font-size: 0.78rem; color: var(--muted); }
 .rank-sub:empty { display: none; }
 .rank-bar { height: 4px; border-radius: 2px; background: var(--accent); opacity: 0.55; margin-top: 2px; }

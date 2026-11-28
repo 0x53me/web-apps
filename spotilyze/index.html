@@ -106,6 +106,18 @@
           <input id="period-to" type="date" aria-label="終了日">
         </span>
       </div>
+      <div class="control">
+        <label for="artist-input">アーティスト</label>
+        <!-- list="..." で、下の datalist の中身が入力候補として出る -->
+        <input id="artist-input" type="search" list="artist-list" placeholder="名前で絞り込み"
+               autocomplete="off" enterkeyhint="search">
+        <datalist id="artist-list"></datalist>
+        <!-- 絞り込み中は入力欄の代わりにこの「チップ」を出す -->
+        <span id="artist-chip" class="chip" hidden>
+          <span id="artist-chip-name" class="chip-name"></span>
+          <button id="artist-clear" type="button" class="chip-clear" aria-label="アーティストの絞り込みを解除">✕</button>
+        </span>
+      </div>
       <label class="control">
         「1再生」とみなす最低再生時間
         <span class="control-input">
@@ -114,6 +126,9 @@
         </span>
       </label>
     </div>
+
+    <!-- アーティストで絞り込んでいるときだけ出る見出しカード -->
+    <section id="artist-card" class="card artist-card" hidden></section>
 
     <div id="summary" class="summary-grid"></div>
 

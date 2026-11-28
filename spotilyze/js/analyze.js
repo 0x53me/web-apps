@@ -27,9 +27,12 @@ const REASON_LABEL = {
  * @param {number} opts.thresholdMs  「1再生」とみなす最低再生時間（ミリ秒）
  * @param {number|null} opts.from    期間の開始日（20240101 形式。null なら制限なし）
  * @param {number|null} opts.to      期間の終了日（同上）
+ * @param {string|null} [opts.artist] アーティスト絞り込み（null なら全員）
  */
 export function aggregate(records, opts) {
   const { thresholdMs } = opts;
+  const artistFilter = opts.artist ?? null;
+  let periodTotalMs = 0; // 期間内の全再生時間（絞り込み前）。「全体の何%」の計算用
   // 制限なしのときは、どんな日付も通る値にしておく（ループ内の if を1つで済ませるため）
   const from = opts.from ?? 0;
   const to = opts.to ?? 99999999;
@@ -72,6 +75,20 @@ export function aggregate(records, opts) {
     if (r.kind === 'other') { otherCount++; continue; }
 
     const counted = r.ms >= thresholdMs; // しきい値以上なら「1再生」
+    const p = counted ? 1 : 0;
+
+    // アーティストランキングは、絞り込み中でも「全員の中で何位か」を出すため、絞り込みより前に数える
+    periodTotalMs += r.ms;
+    if (r.kind === 'music' && r.artist) {
+      let a = artistMap.get(r.artist);
+      if (!a) { a = { name: r.artist, plays: 0, ms: 0 }; artistMap.set(r.artist, a); }
+      if (a.plays === 0 && p) uniqueArtists++;
+      a.plays += p; a.ms += r.ms;
+    }
+
+    // アーティスト絞り込み：そのアーティストの楽曲以外は、ここから先の集計に入れない
+    if (artistFilter !== null && (r.kind !== 'music' || r.artist !== artistFilter)) continue;
+
     totalMs += r.ms;
     byKind[r.kind].ms += r.ms;
     if (r.date < firstDate) firstDate = r.date;
@@ -83,8 +100,6 @@ export function aggregate(records, opts) {
     addKindMs(yearMap, r.y, r.kind, r.ms);
     heat[r.dow * 24 + r.hour] += r.ms;
     platformMap.set(r.platform, (platformMap.get(r.platform) || 0) + r.ms);
-
-    const p = counted ? 1 : 0;
 
     // --- ポッドキャスト・動画の番組 ---
     if (r.kind !== 'music') {
@@ -113,12 +128,6 @@ export function aggregate(records, opts) {
       if (t.plays === 0 && p) uniqueTracks++; // 初めて「再生」として数えられた曲
       t.plays += p; t.ms += r.ms;
     }
-    if (r.artist) {
-      let a = artistMap.get(r.artist);
-      if (!a) { a = { name: r.artist, plays: 0, ms: 0 }; artistMap.set(r.artist, a); }
-      if (a.plays === 0 && p) uniqueArtists++;
-      a.plays += p; a.ms += r.ms;
-    }
     if (r.album) {
       // 同じ名前のアルバム（例「Greatest Hits」）を別物として扱うため、アーティスト名と組み合わせる
       const key = (r.artist || '') + '\u0000' + r.album;
@@ -129,7 +138,24 @@ export function aggregate(records, opts) {
   }
 
   const hasData = firstDate !== Infinity;
+
+  // 絞り込み中のアーティストの「全体の中での位置づけ」
+  let artistFocus = null;
+  if (artistFilter !== null) {
+    const me = artistMap.get(artistFilter);
+    const ranked = topN([...artistMap.values()], 'plays', Infinity);
+    const idx = me ? ranked.indexOf(me) : -1;
+    artistFocus = {
+      name: artistFilter,
+      rank: idx >= 0 ? idx + 1 : null,   // 再生回数での順位（この期間）
+      totalArtists: ranked.length,
+      share: periodTotalMs > 0 ? totalMs / periodTotalMs : 0, // 総再生時間に占める割合
+    };
+    uniqueArtists = me && me.plays > 0 ? 1 : 0;
+  }
+
   return {
+    artistFocus,
     summary: {
       totalMs,
       plays,
@@ -211,6 +237,22 @@ export function topN(items, metric, n) {
     .filter(x => x[metric] > 0)
     .sort((a, b) => (b[metric] - a[metric]) || (b[other] - a[other]))
     .slice(0, n);
+}
+
+/**
+ * 絞り込み候補にするアーティストの一覧と、各アーティストを初めて聴いた日を作る（読み込み時に1回だけ）
+ * @returns {{names: string[], firstListen: Map<string, number>}}  names は再生時間の多い順
+ */
+export function artistIndex(records) {
+  const ms = new Map(), first = new Map();
+  for (const r of records) {
+    if (r.kind !== 'music' || !r.artist) continue;
+    ms.set(r.artist, (ms.get(r.artist) || 0) + r.ms);
+    const f = first.get(r.artist);
+    if (f === undefined || r.date < f) first.set(r.artist, r.date);
+  }
+  const names = [...ms.keys()].sort((a, b) => ms.get(b) - ms.get(a));
+  return { names, firstListen: first };
 }
 
 /** 全レコードの最初と最後の日付（期間フィルターの選択範囲に使う） */

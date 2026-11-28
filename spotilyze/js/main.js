@@ -6,9 +6,9 @@
 // =============================================================
 
 import { parseFiles } from './parser.js';
-import { aggregate, dateBounds, dateToInput, inputToDate } from './analyze.js';
+import { aggregate, dateBounds, dateToInput, inputToDate, artistIndex } from './analyze.js';
 import {
-  renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap,
+  renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap, renderArtistCard,
   renderBehaviorStats, renderHBar, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
 } from './charts.js';
 
@@ -36,6 +36,8 @@ const state = {
   bounds: null,           // データ全体の最初・最後の日付と、含まれる年
   range: { from: null, to: null }, // 期間フィルター（null = 制限なし）
   hasShows: false,        // ポッドキャスト・動画のデータがあるか
+  artist: null,           // アーティスト絞り込み（null = 全員）
+  artists: null,          // { names: Set, firstListen: Map }（絞り込みの候補）
   // 表示の設定（変えても再集計しない）
   rank: { type: 'tracks', metric: 'plays', count: 25 },
   timelineUnit: 'monthly',
@@ -70,6 +72,12 @@ const el = {
   platformChart: $('platform-chart'),
   podcastSection: $('podcast-section'),
   podcastRanking: $('podcast-ranking'),
+  artistInput: $('artist-input'),
+  artistList: $('artist-list'),
+  artistChip: $('artist-chip'),
+  artistChipName: $('artist-chip-name'),
+  artistClear: $('artist-clear'),
+  artistCard: $('artist-card'),
 };
 
 // ---------- ファイルの受け取り ----------
@@ -114,6 +122,8 @@ el.resetBtn.addEventListener('click', () => {
   state.seenKeys.clear();
   state.result = null;
   state.range = { from: null, to: null };
+  state.artist = null;
+  showArtistChip();
   el.loadReport.innerHTML = '';
   destroyCharts();
   setStatus('');
@@ -155,6 +165,7 @@ async function handleFiles(files) {
   if (state.records.length > 0) {
     state.hasShows = state.records.some(r => r.kind === 'podcast' || r.kind === 'video');
     setupPeriodOptions();
+    setupArtistOptions();
     showDashboard(true);
     update();
   }
@@ -226,6 +237,72 @@ for (const input of [el.periodFrom, el.periodTo]) {
   });
 }
 
+// ---------- アーティスト絞り込み ----------
+
+/** 入力候補（datalist）を作る。候補は再生時間の多い順 */
+function setupArtistOptions() {
+  const idx = artistIndex(state.records);
+  state.artists = { names: new Set(idx.names), firstListen: idx.firstListen };
+  const frag = document.createDocumentFragment();
+  // 候補が多すぎると入力が重くなるので、上位3000組まで
+  for (const name of idx.names.slice(0, 3000)) {
+    const opt = document.createElement('option');
+    opt.value = name; // value への代入は文字としてそのまま扱われるので安全
+    frag.append(opt);
+  }
+  el.artistList.replaceChildren(frag);
+}
+
+/** アーティストを選ぶ（null で解除） */
+function setArtist(name) {
+  state.artist = name;
+  // 「アーティスト」タブは絞り込み中は意味がない（1組しかいない）ので、押せなくする
+  const artistTab = el.rankType.querySelector('[data-value="artists"]');
+  artistTab.disabled = name !== null;
+  if (name !== null && state.rank.type === 'artists') {
+    el.rankType.querySelector('[data-value="tracks"]').click(); // 曲ランキングに切り替える
+  }
+  showArtistChip();
+  update();
+}
+
+/** 絞り込み中はチップ（名前＋✕）、そうでなければ入力欄を出す */
+function showArtistChip() {
+  const on = state.artist !== null;
+  el.artistChip.hidden = !on;
+  el.artistInput.hidden = on;
+  el.artistChipName.textContent = on ? state.artist : '';
+  if (!on) el.artistInput.value = '';
+}
+
+// 候補から選んだ or Enter を押した → 一覧にある名前なら絞り込む
+el.artistInput.addEventListener('change', () => {
+  const name = el.artistInput.value.trim();
+  if (name === '') return;
+  if (state.artists && state.artists.names.has(name)) {
+    el.artistInput.setCustomValidity('');
+    setArtist(name);
+  } else {
+    // 一覧に無い名前：入力欄の下に吹き出しでお知らせ（ブラウザ標準の機能）
+    el.artistInput.setCustomValidity('このアーティストは見つかりません。候補から選んでください');
+    el.artistInput.reportValidity();
+  }
+});
+el.artistInput.addEventListener('input', () => el.artistInput.setCustomValidity(''));
+
+el.artistClear.addEventListener('click', () => {
+  setArtist(null);
+  el.artistInput.focus();
+});
+
+// アーティストランキングの名前を押した → そのアーティストで絞り込んで、ページ上部へ
+el.ranking.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-artist]');
+  if (!btn) return;
+  setArtist(btn.dataset.artist);
+  el.dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
 // ---------- 設定の変更 ----------
 
 // しきい値：入力のたびに再集計すると重いので、打ち終わって 300ms 待ってから反映（debounce）
@@ -270,6 +347,7 @@ function update() {
     thresholdMs: state.thresholdSec * 1000,
     from: state.range.from,
     to: state.range.to,
+    artist: state.artist,
   });
   render();
 }
@@ -277,15 +355,20 @@ function update() {
 /** 集計結果（state.result）を画面に描く。集計はしないので、色の切り替え時などにも使える */
 function render() {
   const res = state.result;
+  el.artistCard.hidden = !res.artistFocus;
+  if (res.artistFocus) {
+    renderArtistCard(el.artistCard, res.artistFocus, state.artists.firstListen.get(res.artistFocus.name));
+  }
   renderSummary(el.summary, res.summary, state.thresholdSec);
   drawRanking();
   drawTimeline();
   renderHeatmap(el.heatmap, el.heatmapPeak, res.heatmap);
   renderBehaviorStats(el.behaviorStats, res.behavior);
 
-  // ポッドキャスト：データ全体に番組が1つも無ければ、セクションごと隠す
-  el.podcastSection.hidden = !state.hasShows;
-  if (state.hasShows) {
+  // ポッドキャスト：データ全体に番組が1つも無いとき・アーティスト絞り込み中は、セクションごと隠す
+  const showPodcast = state.hasShows && state.artist === null;
+  el.podcastSection.hidden = !showPodcast;
+  if (showPodcast) {
     renderRanking(el.podcastRanking, res.rankings, { type: 'shows', metric: 'ms', count: 20 });
   }
 

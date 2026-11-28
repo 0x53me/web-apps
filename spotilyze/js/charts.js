@@ -104,9 +104,16 @@ export function renderRanking(listEl, rankings, view) {
     const body = document.createElement('div');
     body.className = 'rank-body';
 
-    const title = document.createElement(view.type === 'tracks' ? 'a' : 'span');
+    // 曲 → Spotify へのリンク、アーティスト → 押すと絞り込むボタン、それ以外 → ただの文字
+    const tag = view.type === 'tracks' ? 'a' : view.type === 'artists' ? 'button' : 'span';
+    const title = document.createElement(tag);
     title.className = 'rank-title';
     title.textContent = item.name || '（不明）';
+    if (view.type === 'artists') {
+      title.type = 'button';
+      title.dataset.artist = item.name; // main.js がクリックを受け取って絞り込む
+      title.title = 'このアーティストで絞り込む';
+    }
     if (view.type === 'tracks') {
       title.href = `https://open.spotify.com/track/${encodeURIComponent(item.id)}`;
       title.target = '_blank';           // 新しいタブで開く
@@ -377,6 +384,49 @@ export function destroyCharts() {
     charts[key].destroy();
     delete charts[key];
   }
+}
+
+// ---------- アーティストの見出しカード ----------
+
+/**
+ * @param {HTMLElement} cardEl
+ * @param {object} focus  aggregate() の結果の artistFocus
+ * @param {number|undefined} firstListen  そのアーティストを初めて聴いた日（全データ中）
+ */
+export function renderArtistCard(cardEl, focus, firstListen) {
+  const facts = [
+    ['この期間の順位', focus.rank ? `${fmtInt(focus.rank)} 位 / ${fmtInt(focus.totalArtists)} 組` : '—'],
+    ['総再生時間に占める割合', (focus.share * 100).toFixed(1) + '%'],
+    ['初めて聴いた日', firstListen ? fmtDate(firstListen) : '—'],
+  ];
+
+  // アーティスト名はユーザー由来なので textContent で入れる
+  const avatar = document.createElement('div');
+  avatar.className = 'artist-avatar';
+  avatar.textContent = [...focus.name][0] || '?'; // 頭文字（段階8で写真に置き換えられるようにしておく）
+
+  const name = document.createElement('h2');
+  name.className = 'artist-name';
+  name.textContent = focus.name;
+
+  const dl = document.createElement('dl');
+  dl.className = 'artist-facts';
+  for (const [k, v] of facts) {
+    const div = document.createElement('div');
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd'); dd.textContent = v;
+    div.append(dt, dd);
+    dl.append(div);
+  }
+
+  const body = document.createElement('div');
+  body.className = 'artist-body';
+  const label = document.createElement('p');
+  label.className = 'artist-label';
+  label.textContent = 'アーティストで絞り込み中';
+  body.append(label, name, dl);
+
+  cardEl.replaceChildren(avatar, body);
 }
 
 // ---------- 読み込み結果 ----------
