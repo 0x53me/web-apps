@@ -20,7 +20,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <!-- ファビコン：画像ファイルを用意せず、SVG を直接書き込んでいる（data: URL） -->
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231ed760'/%3E%3Crect x='7' y='16' width='4' height='9' rx='2' fill='black'/%3E%3Crect x='14' y='9' width='4' height='16' rx='2' fill='black'/%3E%3Crect x='21' y='13' width='4' height='12' rx='2' fill='black'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316a34a'/%3E%3Crect x='7' y='16' width='4' height='9' rx='2' fill='white'/%3E%3Crect x='14' y='9' width='4' height='16' rx='2' fill='white'/%3E%3Crect x='21' y='13' width='4' height='12' rx='2' fill='white'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 <!--
   Chart.js（グラフ描画ライブラリ）をバージョン固定で読み込む。
@@ -43,7 +43,8 @@
     </svg>
     Spotilyze
   </h1>
-  <span class="badge-private">🔒 履歴ファイルはアップロードされません</span>
+  <!-- 鍵の線画アイコン＋控えめな文字（絵文字は使わない） -->
+  <span class="badge-private"><svg class="badge-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>履歴ファイルはアップロードされません</span>
   <!-- スマホだけ：ヘッダー右端のハンバーガーメニュー（ヘッダーごと上部に固定）。押すと条件変更のパネルが右から出てくる（PCでは非表示） -->
   <button id="menu-btn" type="button" class="menu-btn" aria-label="条件を変更"
           aria-expanded="false" aria-controls="controls" hidden>
@@ -52,13 +53,20 @@
   </button>
 </header>
 <!-- スマホだけ：固定ヘッダーを1行に収めるため、バッジはヘッダーの下に出す（PCではヘッダー内のバッジを使う） -->
-<p class="badge-private badge-sp">🔒 履歴ファイルはアップロードされません</p>
+<p class="badge-private badge-sp"><svg class="badge-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>履歴ファイルはアップロードされません</p>
 <!-- パネルの後ろの暗い幕 -->
 <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
 
 <main>
+  <!-- ===== ヒーロー：ドロップエリアの上の大見出し（データ未読み込みのときだけ表示） ===== -->
+  <section id="hero" class="hero">
+    <h2 class="hero-title">あなたの Spotify の再生履歴から、<br class="sp-only">よく聴く曲・時間帯・聴き方のクセを可視化します。</h2>
+    <p class="hero-sub">拡張ストリーミング履歴（JSON）を読み込むだけ。解析はすべてこのブラウザの中で行われます。</p>
+  </section>
+
   <!-- ===== アップロード領域（常に表示。読み込み後はコンパクトになる） ===== -->
-  <section id="upload" class="card upload">
+  <!-- 外側の枠は付けず、破線のドロップエリア1つだけにする -->
+  <section id="upload" class="upload">
     <div id="dropzone" class="dropzone">
       <svg class="dropzone-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
       <!-- <wbr> は「改行するならここで」という目印 -->
@@ -83,16 +91,27 @@
 
   <!-- ===== データ未読み込み時の案内 ===== -->
   <section id="guide" class="guide">
-    <div class="intro">
-      <p class="intro-lead">あなたの Spotify の再生履歴から、<br class="sp-only">よく聴く曲・時間帯・聴き方のクセを可視化します。</p>
-      <ul class="features">
-        <li><strong>ランキング</strong>曲・アーティスト・アルバムのトップ</li>
-        <li><strong>推移</strong>再生時間・回数・新しく聴いた曲の数</li>
-        <li><strong>習慣</strong>曜日 × 時間帯のヒートマップ</li>
-        <li><strong>クセ</strong>スキップ率・シャッフル率・端末</li>
-      </ul>
-    </div>
-    <div class="card">
+    <!-- 4つの機能紹介：枠のない4列＋小さな線画アイコン -->
+    <ul class="features">
+      <li>
+        <svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+        <strong>ランキング</strong>曲・アーティスト・アルバムのトップ
+      </li>
+      <li>
+        <svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>
+        <strong>推移</strong>再生時間・回数・新しく聴いた曲の数
+      </li>
+      <li>
+        <svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <strong>習慣</strong>曜日 × 時間帯のヒートマップ
+      </li>
+      <li>
+        <svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+        <strong>クセ</strong>スキップ率・シャッフル率・端末
+      </li>
+    </ul>
+    <!-- データの取得方法：カードで囲まず、上の細い線で区切ったドキュメント風のセクション -->
+    <div class="howto">
     <h2>データの取得方法</h2>
     <ol>
       <li>ブラウザで Spotify のアカウントページを開き、<strong>「プライバシー設定」</strong>（Privacy settings）へ進みます。</li>
@@ -105,7 +124,7 @@
       ユーザー名・IPアドレス・端末情報などの項目は、読み込み直後に破棄されます。
       ジャケ写を表示するため、画面に表示中の曲のIDだけを Spotify に問い合わせます（再生日時や回数などは送りません）。
     </p>
-    </div>
+    </div><!-- /.howto -->
   </section>
 
   <!-- ===== ダッシュボード（読み込み後に表示） ===== -->
@@ -141,7 +160,7 @@
         <input id="artist-input" type="search" list="artist-list" placeholder="アーティスト名"
                autocomplete="off" enterkeyhint="search">
         <datalist id="artist-list"></datalist>
-        <!-- 絞り込み中は入力欄の代わりに「チップ」を並べる（例：アーティスト › 💿アルバム › ♪曲）。中身は JS で作る -->
+        <!-- 絞り込み中は入力欄の代わりに「チップ」を並べる（例：アーティスト › アルバム › 曲。先頭に種類のアイコン）。中身は JS で作る -->
         <span id="filter-chips" class="filter-chips" hidden></span>
       </div>
       <label class="control">

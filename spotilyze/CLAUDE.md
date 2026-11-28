@@ -7,7 +7,7 @@ Spotify の拡張ストリーミング履歴(`Streaming_History_*.json`)をブ�
 
 ## 構成
 - `index.html`: 画面の骨組み + CSP(`<meta http-equiv="Content-Security-Policy">`)
-- `css/style.css`: ライト/ダーク対応。スマホ基準で、720px〜 は上部固定バー、1024px〜 は左280pxの条件パネル + 右 `.dash-main` の2列。ヘッダーは全幅で sticky(`--header-h: 60px`)
+- `css/style.css`: ライト/ダーク対応。スマホ基準で、720px〜 は上部固定バー、1024px〜 は左280pxの条件パネル + 右 `.dash-main` の2列。ヘッダーは全幅で sticky(`--header-h: 56px`)
 - `js/main.js`: UI・イベント・状態管理(**状態はここにだけ持つ**)。絞り込みは `state.artist / album / track` の階層、ブラウザの戻る/進むは `history.pushState`(URLには載せない)
 - `js/parser.js`: 読み込み・形式チェック・前処理・個人情報の破棄
 - `js/analyze.js`: 集計。**DOM に触らない純粋な計算**。`aggregate()` 1回のループで全指標を出す
@@ -22,7 +22,8 @@ Spotify の拡張ストリーミング履歴(`Streaming_History_*.json`)をブ�
 - 通信先や読み込み元を増やすときは CSP と README のプライバシー方針も一緒に直す(増やす前にユーザーに相談)
 - 外部ライブラリは Chart.js 4.4.1(cdnjs + SRI)のみ。追加する場合は先に相談
 - ビルド不要の HTML/CSS/ES Modules。ローカル確認は `npx serve .` などのサーバー経由(ダブルクリックでは動かない)
-- テーマカラーは Spotify の緑 `#1ed760`(緑の上の文字は黒、明るい背景上の緑文字やフォーカスは `--accent-ink: #117a37`)
+- デザインは Linear / Vercel 風のフラット: 白基調(`#fff` / `#fafafa` / `#f4f4f5`)、区切りは 1px の線 `#e4e4e7` と余白だけ。影・ピル型・大きな角丸・絵文字は使わない(アイコンは線画SVG)。数値は `tabular-nums`
+- 色: ボタンなどのアクセントは `#16a34a`(上の文字は必ず白)、グラフ・ヒートマップの楽曲は `#1db954`、明るい背景上の緑文字は `--accent-ink: #15803d`
 - 実データ(`Streaming_History*.json`・`*.zip` など)は `.gitignore` 済み。絶対にコミットしない
 - 機能を変えたら `README.md`(できること・ファイル構成・プライバシー方針)も更新する
 

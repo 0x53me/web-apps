@@ -62,6 +62,7 @@ const el = {
   loadDetails: $('load-details'),
   loadSummary: $('load-summary'),
   guide: $('guide'),
+  hero: $('hero'),
   dashboard: $('dashboard'),
   threshold: $('threshold'),
   summary: $('summary'),
@@ -209,7 +210,7 @@ async function handleFiles(files) {
 function updateLoadSummary() {
   const ok = el.loadReport.querySelectorAll('li.ok').length;
   const ng = el.loadReport.querySelectorAll('li.ng').length;
-  el.loadSummary.textContent = `読み込んだファイル：${ok} 個` + (ng ? `（⚠ スキップ ${ng} 個）` : '');
+  el.loadSummary.textContent = `読み込んだファイル：${ok} 個` + (ng ? `（スキップ ${ng} 個）` : '');
   el.loadDetails.hidden = ok + ng === 0;
   el.loadDetails.open = false; // 読み込むたびに閉じた状態に戻す
 }
@@ -367,11 +368,29 @@ function syncRankTabs() {
  * 絞り込み中は「チップ」を段ごとに並べ、そうでなければ入力欄を出す。
  * 各チップの ✕ はその段から下を解除（＝1段戻る）。途中の段の名前を押すと、その段まで戻る。
  */
+// チップの先頭に付ける小さな線画アイコン（絵文字の代わり）。SVG の線の形（path の d）だけを種類ごとに持つ
+const CHIP_ICON = {
+  artist: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-4 4-6 8-6s8 2 8 6',  // 人
+  album: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', // レコード盤
+  track: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', // 音符
+};
+function chipIcon(kind) {
+  const NS = 'http://www.w3.org/2000/svg'; // SVG は普通の createElement ではなく、名前空間つきで作る
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'chip-icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', CHIP_ICON[kind]);
+  svg.append(path);
+  return svg;
+}
+
 function renderFilterChips() {
   const levels = [];
-  if (state.artist !== null) levels.push({ label: state.artist, back: {} , to: { artist: state.artist } });
-  if (state.album !== null) levels.push({ label: '💿 ' + state.album.name, back: { artist: state.artist }, to: { artist: state.artist, album: state.album } });
-  if (state.track !== null) levels.push({ label: '♪ ' + (state.track.name || '（不明）'), back: { artist: state.artist, album: state.album }, to: null });
+  if (state.artist !== null) levels.push({ kind: 'artist', label: state.artist, back: {} , to: { artist: state.artist } });
+  if (state.album !== null) levels.push({ kind: 'album', label: state.album.name, back: { artist: state.artist }, to: { artist: state.artist, album: state.album } });
+  if (state.track !== null) levels.push({ kind: 'track', label: state.track.name || '（不明）', back: { artist: state.artist, album: state.album }, to: null });
 
   const frag = document.createDocumentFragment();
   levels.forEach((lv, i) => {
@@ -400,7 +419,7 @@ function renderFilterChips() {
     clear.textContent = '✕';
     clear.setAttribute('aria-label', `「${lv.label}」の絞り込みを解除`);
     clear.addEventListener('click', () => setFilter(lv.back));
-    chip.append(name, clear);
+    chip.append(chipIcon(lv.kind), name, clear);
     frag.append(chip);
   });
   el.filterChips.replaceChildren(frag);
@@ -581,7 +600,7 @@ function updateControlsSummary() {
     : (opt ? opt.textContent : '全期間');
   const parts = [period];
   if (state.artist !== null) parts.push(state.artist);
-  if (state.album !== null) parts.push('💿 ' + state.album.name);
+  if (state.album !== null) parts.push(state.album.name);
   if (state.track !== null) parts.push('♪ ' + (state.track.name || ''));
   if (state.thresholdSec > 0) parts.push(`${state.thresholdSec}秒以上`);
   el.controlsSummaryText.textContent = parts.join(' · '); // 名前はユーザー由来なので textContent
@@ -716,6 +735,7 @@ function drawTimeline() {
 function showDashboard(show) {
   el.dashboard.hidden = !show;
   el.guide.hidden = show;        // 読み込み後は案内を隠す
+  el.hero.hidden = show;         // 見出しの一文も、読み込み後は不要なので隠す
   el.resetBtn.hidden = !show;
   el.menuBtn.hidden = !show;     // ハンバーガーはデータを読み込んだ後だけ出す（スマホのみ）
   if (!show) closeDrawer();

@@ -16,8 +16,8 @@ const FONT = '"Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-
 // カードの色（画面のテーマに関係なく、SNSで映える固定の濃い色にする）
 const C = {
   bg1: '#0c1f18', bg2: '#0a0d12',
-  glow: 'rgba(30, 215, 96, 0.28)',
-  text: '#f2f5f3', muted: '#9fb0a8', accent: '#1ed760',
+  glow: 'rgba(29, 185, 84, 0.26)',
+  text: '#f2f5f3', muted: '#9fb0a8', accent: '#1db954',
   slot: 'rgba(255, 255, 255, 0.08)',
 };
 

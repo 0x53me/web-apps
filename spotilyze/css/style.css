@@ -7,56 +7,61 @@
    ============================================================= */
 
 /* ---------- 色などの変数（ライト） ---------- */
+/* 白基調。区切りは「背景色のわずかな違い（白 / 極薄グレー）」と「1px の細い線」と「余白」だけで表す。影は使わない */
 :root {
   color-scheme: light;
-  --bg: #f4f5f7;            /* ページの背景 */
-  --surface: #ffffff;       /* カードの背景 */
-  --surface-2: #f4f5f7;     /* カードの中の一段沈んだ部分 */
-  --text: #16181d;
-  --muted: #5d6573;
-  --border: #e3e6ec;
-  --accent: #1ed760;        /* アクセント色（ボタンなど）。Spotify の緑 */
-  --accent-strong: #1db954; /* ボタンにマウスを乗せたとき */
-  --accent-text: #000000;   /* アクセント色の上の文字。明るい緑の上は白より黒のほうが読みやすい */
-  --accent-ink: #117a37;    /* 白い背景に「文字」として緑を使うとき。#1ed760 のままだと薄くて読みにくいので濃くする */
-  --ok: #0e8a59;
-  --ng: #d03b3b;
-  --tooltip-bg: #16181d;
+  --bg: #ffffff;            /* ページの背景（純白） */
+  --surface: #ffffff;       /* 区画の背景 */
+  --surface-2: #fafafa;     /* 一段沈んだ部分（数値の箱・入力欄など） */
+  --surface-3: #f4f4f5;     /* さらに一段（切り替えボタンの土台・コードのバッジ） */
+  --text: #18181b;
+  --muted: #71717a;
+  --border: #e4e4e7;        /* 1px の細い区切り線 */
+  --border-strong: #d4d4d8; /* ドロップエリアの破線など、少しだけ濃い線 */
+  --accent: #16a34a;        /* アクセント色（ボタンなど）。落ち着いた緑。上の文字は白 */
+  --accent-strong: #15803d; /* ボタンにマウスを乗せたとき（少し濃く） */
+  --accent-text: #ffffff;   /* 緑の上の文字は必ず白 */
+  --accent-ink: #15803d;    /* 白い背景に「文字」として緑を使うとき（読みやすい濃さ） */
+  --ok: #15803d;
+  --ng: #dc2626;
+  --tooltip-bg: #18181b;
   --tooltip-text: #ffffff;
-  --shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 2px 8px rgb(16 24 40 / 0.05);
-  --radius: 14px;
+  --shadow: none;           /* 影は使わない（フラットなデザイン） */
+  --radius: 8px;            /* 角丸は控えめに */
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; /* 等幅フォント */
 
   /* グラフの色（種別ごと）。JS（charts.js）からもこの値を読む。
      楽曲は Spotify の緑。ほかの種別は緑と見分けやすいオレンジ・青にする */
-  --chart-1: #1ed760;  /* 楽曲 */
-  --chart-2: #eb6834;  /* ポッドキャスト */
-  --chart-3: #2a78d6;  /* 動画 */
-  --heat: #1ed760;     /* ヒートマップの「多い」側の色（1色の濃淡で量を表す） */
+  --chart-1: #1db954;  /* 楽曲 */
+  --chart-2: #ea580c;  /* ポッドキャスト */
+  --chart-3: #2563eb;  /* 動画 */
+  --heat: #1db954;     /* ヒートマップの「多い」側の色（1色の濃淡で量を表す） */
 }
 
 /* ---------- 色などの変数（ダーク）：OS の設定がダークのとき ---------- */
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #0e1013;
-    --surface: #171a1f;
-    --surface-2: #1f232a;
-    --text: #eceef2;
-    --muted: #9aa3b2;
-    --border: #2a2f38;
-    --accent: #1ed760;
-    --accent-strong: #3be477;
-    --accent-text: #000000;
-    --accent-ink: #1ed760; /* 暗い背景なら、そのままの緑で十分読める */
-    --ok: #2fd48a;
-    --ng: #ff7070;
-    --tooltip-bg: #eceef2;
-    --tooltip-text: #16181d;
-    --shadow: none;
-    --chart-1: #1ed760;
-    --chart-2: #d95926;
-    --chart-3: #3987e5;
-    --heat: #1ed760;
+    --bg: #09090b;
+    --surface: #09090b;
+    --surface-2: #111113;
+    --surface-3: #18181b;
+    --text: #fafafa;
+    --muted: #a1a1aa;
+    --border: #27272a;
+    --border-strong: #3f3f46;
+    --accent: #16a34a;
+    --accent-strong: #15803d;
+    --accent-text: #ffffff;
+    --accent-ink: #1db954; /* 暗い背景なら、明るめの緑で十分読める */
+    --ok: #22c55e;
+    --ng: #f87171;
+    --tooltip-bg: #fafafa;
+    --tooltip-text: #18181b;
+    --chart-1: #1db954;
+    --chart-2: #f97316;
+    --chart-3: #3b82f6;
+    --heat: #1db954;
   }
 }
 
@@ -72,6 +77,7 @@ body {
   color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
   line-height: 1.6;
+  -webkit-font-smoothing: antialiased; /* Mac で文字を細く・くっきり表示 */
   -webkit-text-size-adjust: 100%; /* iPhone を横向きにしたとき文字が勝手に大きくならないように */
 }
 
@@ -88,7 +94,7 @@ main {
 
 /* ---------- ヘッダー・フッター ---------- */
 /* ヘッダーは全画面幅で上部に固定する。高さは変数にして、下の固定パネルの位置計算にも使う */
-:root { --header-h: 60px; }
+:root { --header-h: 56px; }
 .site-header {
   position: sticky;              /* スクロールしても画面の上に残る */
   top: 0;
@@ -100,11 +106,11 @@ main {
   flex-wrap: nowrap;
   align-items: center;
   gap: 16px;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
   backdrop-filter: blur(10px);   /* 後ろを少しぼかして文字を読みやすく */
   -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 /* ランキングから絞り込んだときにページ上部へ戻る位置を、固定ヘッダーの高さぶん下げる */
 #dashboard { scroll-margin-top: calc(var(--header-h) + 12px); }
@@ -113,36 +119,41 @@ main {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 1.5rem;
-  letter-spacing: 0.01em;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;       /* 文字間を少し詰めて引き締める */
 }
-.logo-mark { width: 30px; height: 30px; flex: none; }
+.logo-mark { width: 26px; height: 26px; flex: none; }
 .logo-mark rect:first-child { fill: var(--accent); }
 .logo-mark rect:not(:first-child) { fill: var(--accent-text); }
+/* 「履歴ファイルはアップロードされません」：枠なし・小さな鍵の線画＋控えめな文字 */
 .badge-private {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.78rem;
   color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 2px 10px;
 }
+.badge-icon { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .site-footer {
   text-align: center;
   color: var(--muted);
   font-size: 0.8rem;
   padding: 24px 16px 40px;
+  border-top: 1px solid var(--border);
+  margin-top: 24px;
 }
 
 /* ---------- 共通パーツ ---------- */
+/* 区画（以前の「カード」）：枠・影・背景を付けず、上の細い線と余白だけで区切る */
 .card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 16px;
-  box-shadow: var(--shadow);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: 24px 0;
 }
-h2 { margin: 0 0 8px; font-size: 1.1rem; }
+h2 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; }
 
 .btn {
   display: inline-flex;
@@ -151,25 +162,29 @@ h2 { margin: 0 0 8px; font-size: 1.1rem; }
   min-height: 40px;           /* 指で押しやすい高さ */
   font: inherit;
   font-size: 0.92rem;
-  padding: 6px 18px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  font-weight: 500;
+  padding: 6px 16px;
+  border-radius: 8px;          /* ピル型ではなく、控えめな角丸 */
+  border: 1px solid var(--border-strong);
+  background: var(--surface);  /* セカンダリ：白背景＋細いグレーの枠 */
   color: var(--text);
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
 }
-.btn:hover { border-color: var(--accent); }
+.btn:hover { background: var(--surface-2); }
 .btn:disabled, label.btn:has(input:disabled) { opacity: 0.5; cursor: progress; }
-.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; } /* 文字は白 */
 .btn-primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
-.btn-ghost { background: transparent; color: var(--muted); }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn-ghost:hover { color: var(--text); background: var(--surface-3); }
 
 /* ---------- アップロード ---------- */
+/* ドロップエリア：二重枠をやめ、薄いグレー背景の破線エリア1つにまとめる */
 .dropzone {
-  border: 2px dashed var(--border);
+  border: 1px dashed var(--border-strong);
   border-radius: 12px;
-  padding: 28px 16px;
+  background: color-mix(in srgb, var(--surface-2) 50%, transparent);
+  padding: 32px 16px;
   text-align: center;
   transition: border-color 0.15s, background 0.15s, padding 0.2s;
 }
@@ -178,8 +193,8 @@ h2 { margin: 0 0 8px; font-size: 1.1rem; }
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 .dropzone-icon {
-  width: 36px; height: 36px;
-  fill: none; stroke: var(--accent-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  width: 28px; height: 28px;
+  fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
   margin-bottom: 4px;
 }
 .dropzone-title { margin: 0; font-weight: 600; word-break: keep-all; } /* 単語の途中で改行しない */
@@ -224,35 +239,56 @@ h2 { margin: 0 0 8px; font-size: 1.1rem; }
 .load-report .file-detail { color: var(--muted); }
 
 /* ---------- 未読み込み時の案内 ---------- */
-.guide { display: grid; gap: 16px; }
-.intro { padding: 4px 2px; }
-.intro-lead { margin: 0 0 12px; font-size: 1.05rem; font-weight: 600; }
+.hero { padding: 32px 0 4px; }
+.hero-title {
+  margin: 0 0 8px;
+  font-size: 1.5rem;        /* text-2xl 相当 */
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.025em; /* tracking-tight 相当 */
+  word-break: keep-all;     /* 日本語を単語の途中で改行しにくくする */
+  overflow-wrap: anywhere;
+}
+.hero-sub { margin: 0; color: var(--muted); font-size: 0.92rem; }
+
+.guide { display: grid; gap: 8px; }
+/* 4つの機能紹介：箱にせず、アイコン＋文字だけの4列（スマホは2列） */
 .features {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 16px 0 24px;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
+  gap: 20px 24px;
 }
-.features li {
-  background: var(--surface);
+.features li { font-size: 0.83rem; color: var(--muted); line-height: 1.5; }
+.features strong { display: block; margin: 8px 0 2px; color: var(--text); font-size: 0.92rem; font-weight: 600; }
+.feature-icon { width: 20px; height: 20px; display: block; fill: none; stroke: var(--text); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* データの取得方法：上の細い線で区切ったドキュメント風 */
+.howto { border-top: 1px solid var(--border); padding-top: 24px; max-width: 760px; }
+.howto h2 { font-size: 1rem; margin-bottom: 12px; }
+.howto ol { padding-left: 1.4em; margin: 0 0 16px; font-size: 0.92rem; }
+.howto li { margin-bottom: 6px; }
+.howto li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+/* ファイル名などのインラインコード：等幅フォントのバッジ風 */
+.howto code {
+  font-family: var(--mono);
+  font-size: 0.8em;
+  background: var(--surface-3);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px 12px;
-  font-size: 0.82rem;
-  color: var(--muted);
+  padding: 1px 6px;
+  border-radius: 6px;
+  word-break: break-all;
 }
-.features strong { display: block; color: var(--text); font-size: 0.92rem; }
-.guide ol { padding-left: 1.4em; margin: 0 0 12px; }
-.guide li { margin-bottom: 4px; }
-.guide code { font-size: 0.85em; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; word-break: break-all; }
 .note { margin: 0; font-size: 0.83rem; color: var(--muted); }
 .sp-only { display: inline; }
 
 /* ---------- ダッシュボード ---------- */
 #dashboard { display: grid; gap: 16px; }
-.dash-main { display: grid; gap: 16px; }   /* 分析結果のカードを縦に並べる列 */
+.dash-main { display: grid; gap: 0; }   /* 分析結果の区画を縦に並べる列（区切りは各区画の上の線） */
+/* 列のいちばん上の区画には線を引かない（年まとめが非表示のときは、次の見出しカードがいちばん上） */
+.dash-main > .card:first-child,
+.dash-main > [hidden]:first-child + .card { border-top: 0; padding-top: 8px; }
 /* Grid の子要素は「中身の幅より縮まない」のが初期設定。
    それだとヒートマップ等の広い中身にカードごと押し広げられ、スマホで横にはみ出すので、縮めるのを許可する */
 main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
@@ -272,7 +308,7 @@ main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
   display: grid;
   place-items: center;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
@@ -310,9 +346,9 @@ main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
   margin-left: auto;
   flex: none;
   width: 36px; height: 36px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
   color: var(--text);
   font: inherit;
   cursor: pointer;
@@ -335,7 +371,7 @@ main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
   .badge-sp {
     display: block;
     width: fit-content;
-    margin: 12px 16px 12px;
+    margin: 12px 16px 0;
   }
 
   .controls {
@@ -346,8 +382,10 @@ main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
     z-index: 50;
     width: min(88vw, 360px);
     margin: 0;
-    border-radius: 16px 0 0 16px;
-    border-right: 0;
+    background: var(--surface);
+    border: 0;
+    border-left: 1px solid var(--border);
+    border-radius: 0;
     padding: 16px;
     overflow-y: auto;            /* 中身が長いときはパネルの中でスクロール */
     overscroll-behavior: contain; /* パネルをスクロールし切っても、後ろのページが動かないように */
@@ -373,11 +411,12 @@ main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
   font: inherit;
   font-size: 0.9rem;
   min-height: 36px;
-  padding: 4px 8px;
+  padding: 4px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-2);
+  border-radius: 6px;
+  background: var(--surface);
   color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 .control input[type="number"] { width: 5em; }
 .control input[type="search"] { width: 13em; max-width: 100%; }
@@ -389,17 +428,18 @@ main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
   gap: 4px;
   min-height: 36px;
   max-width: 100%;
-  padding: 2px 4px 2px 12px;
-  border-radius: 999px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 6px;
   background: var(--accent);
   color: var(--accent-text);
   font-weight: 600;
 }
+.chip-icon { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14em; }
 .chip-clear {
   width: 28px; height: 28px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 4px;
   background: color-mix(in srgb, var(--accent-text) 15%, transparent);
   color: inherit;
   font: inherit;
@@ -442,7 +482,7 @@ button.chip-name {
   width: 16px; height: 16px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  border: 1px solid var(--border-strong);
   transition: transform 0.15s;
 }
 .switch input:checked + .switch-track { background: var(--accent); }
@@ -471,12 +511,12 @@ button.chip-name {
 .dialog {
   width: min(440px, calc(100% - 32px));
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 12px;
   padding: 20px;
   background: var(--surface);
   color: var(--text);
 }
-.dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+.dialog::backdrop { background: rgb(9 9 11 / 0.5); }
 .dialog h2 { margin-bottom: 8px; }
 .dialog p { margin: 0 0 8px; font-size: 0.9rem; }
 .dialog ul { margin: 0 0 12px; padding-left: 1.2em; font-size: 0.88rem; }
@@ -492,14 +532,14 @@ button.chip-name {
   place-items: center;
   min-height: 200px;
   background: var(--surface-2);
-  border-radius: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
   padding: 12px;
 }
 .share-preview img {
   max-width: 100%;
   max-height: min(60vh, 560px);
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+  border-radius: 6px;
 }
 .share-preview .status { margin: 0; }
 
@@ -511,20 +551,21 @@ button.chip-name {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
-  color: var(--accent-ink);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  color: var(--muted);
   font-size: 1.8rem;
   font-weight: 700;
   overflow: hidden;
 }
 .artist-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.artist-avatar.is-square { border-radius: 12px; } /* 曲はジャケ写なので四角 */
+.artist-avatar.is-square { border-radius: 8px; } /* 曲はジャケ写なので四角 */
 .artist-sub { margin: -4px 0 6px; font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
 .artist-body .btn-small { margin-top: 10px; }
 .btn-small { min-height: 32px; padding: 4px 14px; font-size: 0.82rem; text-decoration: none; }
 .artist-body { min-width: 0; }
 .artist-label { margin: 0; font-size: 0.75rem; color: var(--muted); }
-.artist-name { margin: 0 0 6px; font-size: 1.4rem; overflow-wrap: anywhere; }
+.artist-name { margin: 0 0 6px; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .artist-facts { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 24px; }
 .artist-facts dt { font-size: 0.72rem; color: var(--muted); }
 .artist-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -534,6 +575,7 @@ button.chip-name {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 12px;
+  padding-bottom: 24px;
 }
 .period-line {
   grid-column: 1 / -1;
@@ -545,11 +587,17 @@ button.chip-name {
   padding: 0 2px;
 }
 .period-label { font-size: 0.8rem; color: var(--muted); }
-.period-line strong { font-size: 1.05rem; }
+.period-line strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .period-sub { font-size: 0.8rem; color: var(--muted); }
-.stat { padding: 14px 16px; }
+/* 数値の箱：影なし。極薄グレーの背景＋1px の線だけ */
+.stat, .card.stat {
+  padding: 14px 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
 .stat-label { margin: 0; font-size: 0.78rem; font-weight: 500; color: var(--muted); }
-.stat-value { margin: 2px 0 4px; font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
+.stat-value { margin: 2px 0 4px; font-size: 1.5rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .stat-sub { margin: 0; font-size: 0.76rem; color: var(--muted); }
 
 /* ---------- セクション見出し＋操作ボタン ---------- */
@@ -566,12 +614,13 @@ button.chip-name {
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* 切り替えボタン群（押されている＝aria-pressed="true" のボタンを強調） */
+/* 土台は薄いグレー、選ばれているボタンだけ白く浮かせる（Linear / Vercel 風のタブ） */
 .segmented {
   display: inline-flex;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 8px;
   padding: 2px;
-  background: var(--surface-2);
+  background: var(--surface-3);
 }
 .segmented button {
   font: inherit;
@@ -581,13 +630,18 @@ button.chip-name {
   background: transparent;
   color: var(--muted);
   padding: 4px 12px;
-  border-radius: 999px;
+  border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
 }
 .segmented button:hover { color: var(--text); }
 .segmented button:disabled { opacity: 0.4; cursor: not-allowed; }
-.segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+.segmented button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--border); /* 影ではなく、1px の線として使う */
+}
 
 .select-label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; color: var(--muted); }
 .select-label select {
@@ -595,8 +649,8 @@ button.chip-name {
   min-height: 34px;
   padding: 4px 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-2);
+  border-radius: 6px;
+  background: var(--surface);
   color: var(--text);
 }
 
@@ -612,7 +666,7 @@ button.chip-name {
 }
 .rank-item:first-child { border-top: 0; }
 .rank-no { text-align: right; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
-.rank-item:nth-child(-n+3) .rank-no { color: var(--accent-ink); } /* 1〜3位は色を変える */
+.rank-item:nth-child(-n+3) .rank-no { color: var(--text); } /* 1〜3位は色を変える */
 .rank-body { min-width: 0; display: grid; gap: 2px; } /* min-width:0 で長い曲名を「…」で省略できる */
 .rank-title, .rank-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-title { font-weight: 600; color: var(--text); text-decoration: none; }
@@ -629,25 +683,23 @@ button.rank-title {
 }
 .rank-sub { font-size: 0.78rem; color: var(--muted); }
 .rank-sub:empty { display: none; }
-.rank-bar { height: 4px; border-radius: 2px; background: var(--accent); opacity: 0.55; margin-top: 2px; }
+.rank-bar { height: 3px; border-radius: 2px; background: var(--chart-1); opacity: 0.7; margin-top: 3px; }
 .rank-value { text-align: right; display: grid; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rank-value strong { font-size: 0.93rem; }
 .rank-value small { font-size: 0.73rem; color: var(--muted); }
 .ranking .empty { color: var(--muted); padding: 8px 0; }
 
 /* ---------- 年まとめ ---------- */
-/* 上の方だけ、ほんのりアクセント色を混ぜて「特別なカード」に見せる */
-.year-card { background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface) 160px); }
-.year-head { margin-bottom: 14px; }
-.year-head h2 { margin: 0; font-size: 1.35rem; }
+.year-head { margin-bottom: 16px; }
+.year-head h2 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.025em; }
 .year-stats, .year-peaks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-.year-stat, .year-peak { padding: 12px 14px; border-radius: 10px; background: var(--surface-2); }
-.year-stat-value { margin: 2px 0; font-size: 1.45rem; font-weight: 700; line-height: 1.2; }
+.year-stat, .year-peak { padding: 12px 14px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); }
+.year-stat-value { margin: 2px 0; font-size: 1.45rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .year-delta { margin: 0; font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .year-delta.is-up { color: var(--accent-ink); font-weight: 600; }
 .year-note { margin-top: 8px; }
 .year-peaks { margin-top: 10px; }
-.year-peak-value { margin: 2px 0 0; font-size: 1.15rem; font-weight: 700; }
+.year-peak-value { margin: 2px 0 0; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .year-peak-value small { margin-left: 8px; font-size: 0.8rem; font-weight: 500; color: var(--muted); }
 /* トップ5の3つのリスト：広い画面では横に3つ、狭い画面では縦に並ぶ */
 .year-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 24px; margin-top: 18px; }
@@ -673,7 +725,7 @@ button.rank-title {
 
 /* 行動のスタット（カードの中にあるので、枠なしで背景色だけ） */
 .behavior-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-.stat-inner { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; }
+.stat-inner { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
 
 /* ---------- ヒートマップ ---------- */
 /* 狭い画面では、ページ全体ではなくヒートマップの中だけ横スクロールさせる */
@@ -722,9 +774,11 @@ button.rank-title {
   .stat-value { font-size: 1.7rem; }
   .features { grid-template-columns: repeat(4, 1fr); }
   .sp-only { display: none; }
-  .card { padding: 20px; }
+  .hero { padding: 48px 0 8px; }
+  .hero-title { font-size: 1.875rem; } /* text-3xl 相当 */
+  .card { padding: 28px 0; }
   .chart-box { height: 320px; }
-  .dropzone { padding: 36px 16px; }
+  .dropzone { padding: 44px 16px; }
 
   /* PCでは条件が常に見えるので、ハンバーガー・暗い幕・パネルの見出しは不要（見出しは下の広い画面用で復活） */
   .menu-btn, .drawer-backdrop { display: none !important; }
@@ -735,8 +789,10 @@ button.rank-title {
     position: sticky;
     top: calc(var(--header-h) + 8px);
     z-index: 10;
-    padding: 10px 20px;
-    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    padding: 10px 0;
+    border-top: 0;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
     backdrop-filter: blur(8px);           /* 後ろを少しぼかす */
     -webkit-backdrop-filter: blur(8px);
   }
@@ -763,7 +819,9 @@ button.rank-title {
     max-height: calc(100vh - var(--header-h) - 32px);
     overflow-y: auto;
     padding: 20px;
-    background: var(--surface);
+    background: var(--surface-2);         /* 左の列だけ極薄グレーにして、右の分析結果と分ける */
+    border: 1px solid var(--border);
+    border-radius: 8px;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
