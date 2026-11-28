@@ -238,9 +238,10 @@ h2 { margin: 0 0 8px; font-size: 1.1rem; }
 
 /* ---------- ダッシュボード ---------- */
 #dashboard { display: grid; gap: 16px; }
+.dash-main { display: grid; gap: 16px; }   /* 分析結果のカードを縦に並べる列 */
 /* Grid の子要素は「中身の幅より縮まない」のが初期設定。
    それだとヒートマップ等の広い中身にカードごと押し広げられ、スマホで横にはみ出すので、縮めるのを許可する */
-main > *, #dashboard > *, .two-col > * { min-width: 0; }
+main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
 
 /* 期間・しきい値のバー */
 .controls { padding: 12px 16px; }
@@ -679,8 +680,9 @@ button.rank-title {
   .chart-box { height: 320px; }
   .dropzone { padding: 36px 16px; }
 
-  /* PCでは全項目が常に上部に見えるので、ハンバーガー・パネルの見出し・暗い幕は不要 */
-  .menu-btn, .drawer-head, .drawer-backdrop { display: none !important; }
+  /* PCでは条件が常に見えるので、ハンバーガー・暗い幕・パネルの見出しは不要（見出しは下の広い画面用で復活） */
+  .menu-btn, .drawer-backdrop { display: none !important; }
+  .drawer-head { display: none; }
 
   /* スクロールしても期間・しきい値のバーが上に残るようにする */
   .controls {
@@ -692,6 +694,39 @@ button.rank-title {
     backdrop-filter: blur(8px);           /* 後ろを少しぼかす */
     -webkit-backdrop-filter: blur(8px);
   }
+}
+
+/* =============================================================
+   広いPC画面（1024px 以上）：画面を左右に分け、左の列に条件パネルを常に表示する
+   ============================================================= */
+@media (min-width: 1024px) {
+  main, .site-header { max-width: 1360px; }
+
+  #dashboard {
+    grid-template-columns: 280px minmax(0, 1fr); /* 左：条件パネル（幅固定）｜右：分析結果（残り全部） */
+    gap: 20px;
+    align-items: start;                          /* 左の列を、右の列の高さまで伸ばさない（sticky のため） */
+  }
+
+  .controls {
+    position: sticky;            /* スクロールしても左の列に残る */
+    top: 16px;
+    max-height: calc(100vh - 32px); /* 画面の高さに収め、はみ出す分はパネルの中でスクロール */
+    overflow-y: auto;
+    padding: 20px;
+    background: var(--surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  /* パネルの中では項目を縦に並べる（スマホのパネルと同じ並び） */
+  .controls-body { flex-direction: column; align-items: stretch; gap: 18px; }
+  .controls-body .control { flex-direction: column; align-items: flex-start; }
+  .control input[type="search"] { width: 100%; }
+  .share-btn { margin-left: 0; }
+
+  /* 見出し「条件を変更」と今の条件の一言を出す。閉じるボタンは不要 */
+  .drawer-head { display: flex; }
+  .drawer-close { display: none; }
 }
 
 /* とても狭いスマホ（幅360px以下など） */
