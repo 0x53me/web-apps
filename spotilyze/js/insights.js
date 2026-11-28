@@ -1,11 +1,11 @@
 // =============================================================
 // insights.js : 「聴いた日（カレンダー）」「順位の移り変わりの表」
-//               「聴いた国・地域」「最近聴かなくなった曲」の描画
+//               「最近聴かなくなった曲」の描画
 // -------------------------------------------------------------
 // 集計は analyze.js の aggregate() の結果をそのまま使い、ここでは画面に並べるだけ。
 // =============================================================
 
-import { fmtInt, fmtDate, fmtHoursMin, renderRanking } from './charts.js';
+import { fmtInt, fmtDate, fmtHoursMin, renderRanking, bumpStyle } from './charts.js';
 import { splitDate, addDays, daysBetween } from './analyze.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
@@ -73,7 +73,8 @@ export function renderCalendar(gridEl, statsEl, days, year, span) {
     }
     frag.append(c);
   }
-  gridEl.style.gridTemplateColumns = `1.6em repeat(${weeks}, minmax(11px, 1fr))`;
+  // マスの大きさは CSS の --cell（「聴く時間帯」のヒートマップと同じ値）
+  gridEl.style.gridTemplateColumns = `1.6em repeat(${weeks}, var(--cell))`;
   gridEl.replaceChildren(frag);
   gridEl.setAttribute('aria-label', `${year}年の日ごとの再生時間のカレンダー`);
 
@@ -146,9 +147,11 @@ export function renderBumpTable(tableEl, ay) {
     const tr = document.createElement('tr');
     const name = document.createElement('th');
     name.scope = 'row';
-    // 色の目印（グラフの線と同じ色・形）
     const key = document.createElement('span');
-    key.className = `bump-key bump-key-${i + 1}`;
+    // 色の目印（グラフの線と同じ色・点の形。9・10本目は点線なので、目印にも下線を付ける）
+    const st = bumpStyle(i);
+    key.className = `bump-key bump-shape-${st.shape}` + (st.dashed ? ' is-dashed' : '');
+    key.style.setProperty('--key', `var(${st.colorVar})`);
     key.setAttribute('aria-hidden', 'true');
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -179,66 +182,6 @@ export function renderBumpTable(tableEl, ay) {
     e.textContent = text;
     return e;
   }
-}
-
-// ---------- 聴いた国・地域 ----------
-
-// 国コード（"JP"）→ 日本語の国名（"日本"）。ブラウザに組み込みの辞書を使う
-let regionNames = null;
-try { regionNames = new Intl.DisplayNames(['ja'], { type: 'region' }); } catch { /* 古いブラウザではコードのまま */ }
-export function countryName(code) {
-  try { return regionNames?.of(code) || code; } catch { return code; }
-}
-
-/**
- * いちばん長く聴いている国以外（旅行先など）について、その国でよく聴いた曲トップ3を並べる
- * @param {HTMLElement} el
- * @param {object[]} countries  aggregate() の countries（再生時間の多い順）
- * @param {boolean} art  ジャケ写を出すか
- */
-export function renderCountryTrips(el, countries, art) {
-  const others = countries.slice(1, 7); // 2番目以降の国を最大6か国
-  el.replaceChildren();
-  if (others.length === 0) {
-    const p = document.createElement('p');
-    p.className = 'section-note';
-    p.textContent = countries.length
-      ? `すべて ${countryName(countries[0].code)} で再生しています`
-      : 'この期間の国の記録がありません';
-    el.append(p);
-    return;
-  }
-  const head = document.createElement('h3');
-  head.className = 'sub-head';
-  head.textContent = `${countryName(countries[0].code)} 以外でよく聴いた曲`;
-  el.append(head);
-
-  const grid = document.createElement('div');
-  grid.className = 'year-lists';
-  for (const c of others) {
-    const box = document.createElement('div');
-    const title = document.createElement('p');
-    title.className = 'country-title';
-    const strong = document.createElement('strong');
-    strong.textContent = countryName(c.code);
-    const sub = document.createElement('span');
-    sub.className = 'country-sub';
-    // 1日だけなら日付1つ、何日もあれば「最初 〜 最後」
-    const when = c.first === c.last ? fmtDate(c.first) : `${fmtDate(c.first)} 〜 ${fmtDate(c.last)}`;
-    sub.textContent = `${fmtHoursMin(c.ms)} · ${when}`;
-    title.append(strong, sub);
-
-    const list = document.createElement('ol');
-    list.className = 'ranking ranking-compact';
-    renderRanking(list, { tracks: c.topTracks }, {
-      type: 'tracks', metric: 'plays', count: 3, art, compact: true,
-      emptyText: '楽曲の再生はありません（ポッドキャストなど）',
-      subText: (t) => t.artist || '',
-    });
-    box.append(title, list);
-    grid.append(box);
-  }
-  el.append(grid);
 }
 
 // ---------- 最近聴かなくなった曲 ----------

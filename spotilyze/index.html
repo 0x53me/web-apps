@@ -261,7 +261,7 @@
         <h2>順位の移り変わり</h2>
         <p class="section-note" id="bump-note"></p>
       </div>
-      <div class="chart-box"><canvas id="bump-chart" role="img" aria-label="上位アーティストの年ごとの順位"></canvas></div>
+      <div class="chart-box bump-box"><canvas id="bump-chart" role="img" aria-label="上位アーティストの年ごとの順位"></canvas></div>
       <!-- グラフの色が見分けにくい人のために、同じ内容を表でも出す -->
       <div class="table-scroll">
         <table id="bump-table" class="bump-table"></table>
@@ -321,17 +321,6 @@
       </div>
     </section>
 
-    <!-- 聴いた国・地域（国の記録があるときだけ表示） -->
-    <section class="card" id="country-section" hidden>
-      <div class="section-head">
-        <h2>聴いた国・地域</h2>
-        <p class="section-note">再生した場所の国（再生時間）</p>
-      </div>
-      <div class="chart-box" id="country-box"><canvas id="country-chart" role="img" aria-label="国・地域別の再生時間"></canvas></div>
-      <!-- いちばん多い国以外（旅行先など）でよく聴いた曲 -->
-      <div id="country-trips" class="country-trips"></div>
-    </section>
-
     <!-- 最近聴かなくなった曲（曲で絞り込み中は隠す） -->
     <section class="card" id="forgotten-section">
       <div class="section-head">
@@ -339,15 +328,6 @@
         <p class="section-note" id="forgotten-note"></p>
       </div>
       <ol id="forgotten" class="ranking"></ol>
-    </section>
-
-    <!-- ポッドキャスト（データがあるときだけ表示） -->
-    <section class="card" id="podcast-section" hidden>
-      <div class="section-head">
-        <h2>ポッドキャスト番組ランキング</h2>
-        <p class="section-note">再生時間順・上位20番組（動画番組を含む）</p>
-      </div>
-      <ol id="podcast-ranking" class="ranking"></ol>
     </section>
     </div><!-- /.dash-main -->
   </section>

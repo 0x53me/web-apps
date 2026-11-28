@@ -36,12 +36,15 @@
   --chart-2: #ea580c;  /* ポッドキャスト */
   --chart-3: #2563eb;  /* 動画 */
   --heat: #1db954;     /* ヒートマップの「多い」側の色（1色の濃淡で量を表す） */
-  /* 「順位の移り変わり」の5本の線の色（色覚の違いがあっても隣どうしを見分けやすい順番。形と表でも区別する） */
+  /* 「順位の移り変わり」の線の色（8色。9・10本目は1・2色目の点線）（色覚の違いがあっても隣どうしを見分けやすい順番。形と表でも区別する） */
   --series-1: #2a78d6;
   --series-2: #eb6834;
   --series-3: #1baf7a;
   --series-4: #eda100;
   --series-5: #e87ba4;
+  --series-6: #008300;
+  --series-7: #6250d6;
+  --series-8: #e34948;
 }
 
 /* ---------- 色などの変数（ダーク）：OS の設定がダークのとき ---------- */
@@ -73,6 +76,9 @@
     --series-3: #199e70;
     --series-4: #c98500;
     --series-5: #d55181;
+    --series-6: #008300;
+    --series-7: #9085e9;
+    --series-8: #e66767;
   }
 }
 
@@ -328,6 +334,10 @@ h2 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 600; letter-spacing: -0.0
 /* Grid の子要素は「中身の幅より縮まない」のが初期設定。
    それだとヒートマップ等の広い中身にカードごと押し広げられ、スマホで横にはみ出すので、縮めるのを許可する */
 main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
+
+/* 「聴く時間帯」と「聴いた日」のマスの大きさ（両方で同じ値を使ってそろえる）。スマホは少し小さく */
+:root { --cell: 14px; }
+@media (max-width: 719.98px) { :root { --cell: 11px; } } /* 24時間ぶんがスマホの幅に収まる大きさ */
 
 /* 期間・しきい値のバー */
 .controls { padding: 12px 16px; }
@@ -782,9 +792,9 @@ button.rank-title {
 .heatmap-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
 .heatmap {
   display: grid;
-  grid-template-columns: 1.6em repeat(24, minmax(13px, 1fr)); /* 曜日ラベル ＋ 24時間 */
+  grid-template-columns: 1.6em repeat(24, var(--cell)); /* 曜日ラベル ＋ 24時間（マスはカレンダーと同じ大きさ） */
   gap: 2px;
-  min-width: 360px;
+  width: max-content;
 }
 .heat-hour, .heat-dow, .heat-corner {
   font-size: 0.68rem;
@@ -793,8 +803,8 @@ button.rank-title {
 }
 .heat-dow { display: flex; align-items: center; }
 .heat-cell {
-  aspect-ratio: 1;           /* 正方形にする */
-  border-radius: 3px;
+  height: var(--cell);       /* 正方形にする */
+  border-radius: 2px;
   /* --v（0〜1）が大きいほど --heat の色が濃くなる。0 のときは背景に近い薄い色 */
   background: color-mix(in srgb, var(--heat) calc(var(--v, 0) * 100%), var(--surface-2));
 }
@@ -802,7 +812,7 @@ button.rank-title {
 .heat-legend {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start; /* マス目が左寄せなので、凡例も左に置く */
   gap: 8px;
   margin-top: 8px;
   font-size: 0.72rem;
@@ -841,13 +851,13 @@ button.rank-title {
   grid-template-rows: auto;
   grid-auto-rows: auto;
   gap: 2px;
-  min-width: 640px;
+  width: max-content;
 }
 .cal-month, .cal-dow { font-size: 0.68rem; color: var(--muted); white-space: nowrap; line-height: 1.4; }
 .cal-month { grid-column-end: span 3; }
 .cal-dow { display: flex; align-items: center; }
 .cal-cell {
-  aspect-ratio: 1;
+  height: var(--cell);
   border-radius: 2px;
   background: color-mix(in srgb, var(--heat) calc(var(--v, 0) * 100%), var(--surface-3));
 }
@@ -856,6 +866,8 @@ button.rank-title {
 
 /* ---------- 順位の移り変わり（表） ---------- */
 .table-scroll { overflow-x: auto; margin-top: 16px; }
+.chart-box.bump-box { height: 360px; } /* 10本の線と凡例が入るよう、ほかのグラフより高く */
+@media (min-width: 720px) { .chart-box.bump-box { height: 420px; } }
 .bump-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .bump-table th, .bump-table td { padding: 8px 10px; border-top: 1px solid var(--border); text-align: right; white-space: nowrap; }
 .bump-table thead th { border-top: 0; font-weight: 500; color: var(--muted); font-size: 0.78rem; }
@@ -865,18 +877,15 @@ button.rank-title {
 .bump-table td.is-out { color: var(--muted); }
 .bump-table td.is-first { font-weight: 700; }
 /* 線の色の目印（グラフの点の形にも合わせる） */
-.bump-key { width: 10px; height: 10px; flex: none; }
-.bump-key-1 { background: var(--series-1); border-radius: 50%; }
-.bump-key-2 { background: var(--series-2); }
-.bump-key-3 { background: var(--series-3); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.bump-key-4 { background: var(--series-4); transform: rotate(45deg) scale(0.85); }
-.bump-key-5 { background: var(--series-5); clip-path: polygon(0 0, 100% 0, 50% 100%); } /* 下向きの三角 */
+.bump-key { width: 10px; height: 10px; flex: none; background: var(--key); }
+.bump-shape-0 { border-radius: 50%; }                                   /* ● */
+.bump-shape-1 { }                                                       /* ■ */
+.bump-shape-2 { clip-path: polygon(50% 0, 100% 100%, 0 100%); }         /* ▲ */
+.bump-shape-3 { transform: rotate(45deg) scale(0.85); }                 /* ◆ */
+.bump-shape-4 { clip-path: polygon(0 0, 100% 0, 50% 100%); }            /* ▼ */
+/* 9・10本目（点線の線）は、名前に同じ色の点線の下線を付けて区別する */
+.bump-key.is-dashed + .rank-title { text-decoration: underline dashed var(--key); text-underline-offset: 4px; }
 
-/* ---------- 聴いた国・地域 ---------- */
-.country-trips { margin-top: 16px; }
-.country-trips .year-lists { margin-top: 8px; }
-.country-title { margin: 0 0 4px; display: grid; }
-.country-sub { font-size: 0.76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* =============================================================
    画面が広いとき（タブレット・PC）の調整

@@ -104,12 +104,11 @@ export function renderRanking(listEl, rankings, view) {
     const body = document.createElement('div');
     body.className = 'rank-body';
 
-    // 曲・アーティスト・アルバム → 押すと絞り込むボタン、それ以外（番組） → ただの文字
-    const clickable = view.type === 'tracks' || view.type === 'artists' || view.type === 'albums';
-    const title = document.createElement(clickable ? 'button' : 'span');
+    // 曲・アーティスト・アルバム → 押すと絞り込むボタン
+    const title = document.createElement('button');
     title.className = 'rank-title';
     title.textContent = item.name || '（不明）';
-    if (clickable) title.type = 'button';
+    title.type = 'button';
     if (view.type === 'artists') {
       title.dataset.artist = item.name; // main.js がクリックを受け取って絞り込む
       title.title = 'このアーティストで絞り込む';
@@ -131,7 +130,6 @@ export function renderRanking(listEl, rankings, view) {
     if (view.type === 'albums') sub.textContent = item.artist || '';
     // 年まとめ（compact）では、アーティストにも2行目（いちばん聴いた曲）を付けて、曲のリストと行の高さを揃える
     if (view.type === 'artists' && view.compact && item.topTrack) sub.textContent = '♪ ' + item.topTrack;
-    if (view.type === 'shows') sub.textContent = `${fmtInt(item.episodes)} エピソード` + (item.video ? ' · 動画あり' : '');
     if (view.subText) sub.textContent = view.subText(item); // 2行目を呼び出し側で決めたいとき（最近聴かなくなった曲など）
 
     // 値の大きさを表すバー（幅は JS から style.width で指定）
@@ -153,8 +151,7 @@ export function renderRanking(listEl, rankings, view) {
     if (view.art) {
       // ジャケ写の枠。最初は頭文字を出し、artwork.js が画像に差し替える
       li.classList.add('has-art');
-      const art = artSlot(item.name, view.type === 'shows' ? 'episode' : 'track',
-        view.type === 'tracks' ? item.id : view.type === 'shows' ? item.episodeId : item.trackId);
+      const art = artSlot(item.name, 'track', view.type === 'tracks' ? item.id : item.trackId);
       if (view.type === 'artists') art.classList.add('is-round'); // アーティストは丸く
       li.append(rank, art, body, value);
     } else {
@@ -301,10 +298,21 @@ export function renderTimeline(canvas, rows, metricKey = 'time') {
 
 // ---------- 順位の移り変わり（Chart.js の折れ線） ----------
 
-// 線ごとに点の形も変えて、色だけに頼らずに見分けられるようにする
-// 5本目は「下向きの三角」（三角を180度回す）
+// 10本の線の見分け方（色だけに頼らない）
+// ・色：8色（--series-1〜8）。9・10本目は1・2本目の色を使い回すかわりに「点線」にする
+// ・点の形：●■▲◆▼ の5種類を順番に使う（▼ は三角を180度回したもの）
 const BUMP_POINTS = ['circle', 'rect', 'triangle', 'rectRot', 'triangle'];
 const BUMP_ROTATION = [0, 0, 0, 0, 180];
+/** i 本目（0始まり）の線の見た目。insights.js の表の目印でも同じものを使う */
+export function bumpStyle(i) {
+  return {
+    colorVar: `--series-${(i % 8) + 1}`,
+    dashed: i >= 8,
+    shape: i % 5, // 0:● 1:■ 2:▲ 3:◆ 4:▼
+  };
+}
+/** 色（#rrggbb）を半透明にする。凡例にマウスを乗せたとき、ほかの線を薄くするのに使う */
+const fade = (hex) => hex + '33';
 
 /**
  * 上位アーティストの年ごとの順位を折れ線で描く（上が1位）。圏外の年は線が途切れる
@@ -315,15 +323,18 @@ export function renderBump(canvas, ay) {
   const surface = cssVar('--surface');
   const labels = ay.years.map(y => `${y}年`);
   const datasets = ay.series.map((s, i) => {
-    const color = cssVar(`--series-${i + 1}`);
+    const st = bumpStyle(i);
+    const color = cssVar(st.colorVar);
     return {
       label: s.name,
       data: s.ranks,
+      baseColor: color,          // 薄くしたあと元に戻すために覚えておく（Chart.js は知らない項目を無視する）
       borderColor: color,
       backgroundColor: color,
       borderWidth: 2,
-      pointStyle: BUMP_POINTS[i],
-      pointRotation: BUMP_ROTATION[i],
+      borderDash: st.dashed ? [6, 4] : [],
+      pointStyle: BUMP_POINTS[st.shape],
+      pointRotation: BUMP_ROTATION[st.shape],
       pointRadius: 6,
       pointHoverRadius: 8,
       pointBorderColor: surface, // 点のまわりに背景色の縁を付けて、重なっても見分けやすく
@@ -369,7 +380,13 @@ export function renderBump(canvas, ay) {
         },
       },
       plugins: {
-        legend: { position: 'bottom', labels: { color: cssVar('--text'), usePointStyle: true, boxWidth: 8, padding: 14 } },
+        legend: {
+          position: 'bottom',
+          labels: { color: cssVar('--text'), usePointStyle: true, boxWidth: 8, padding: 14 },
+          // 凡例の名前にマウスを乗せると、その人の線だけ濃く残して、ほかを薄くする（10本あると見分けにくいため）
+          onHover: (e, item, legend) => highlightBump(legend.chart, item.datasetIndex),
+          onLeave: (e, item, legend) => highlightBump(legend.chart, null),
+        },
         tooltip: {
           usePointStyle: true,
           filter: (item) => item.parsed.y !== null,  // 圏外の人はツールチップに出さない
@@ -381,7 +398,17 @@ export function renderBump(canvas, ay) {
   });
 }
 
-// ---------- 横棒グラフ（終了理由・プラットフォーム・国） ----------
+/** index 番目の線だけ濃く、ほかを薄くする（null なら全部元に戻す） */
+function highlightBump(chart, index) {
+  chart.data.datasets.forEach((d, i) => {
+    const c = index === null || i === index ? d.baseColor : fade(d.baseColor);
+    d.borderColor = c;
+    d.backgroundColor = c;
+  });
+  chart.update('none'); // アニメーションなしで即座に
+}
+
+// ---------- 横棒グラフ（終了理由・プラットフォーム） ----------
 
 /**
  * 1系列の横棒グラフ。項目名が長くても読みやすいので、内訳にはドーナツより横棒を使う。

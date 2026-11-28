@@ -63,7 +63,6 @@ export function aggregate(records, opts) {
   const trackMap = new Map();   // trackId → { name, artist, album, id, plays, ms }
   const artistMap = new Map();  // アーティスト名 → { name, plays, ms }
   const albumMap = new Map();   // "アーティスト\u0000アルバム" → { name, artist, plays, ms }
-  const showMap = new Map();    // 番組名 → { name, plays, ms, episodes:Set, video }
 
   // ---- 時系列 ----
   // 202405（月）や 2024（年）→ { music, podcast, video（ミリ秒）, plays（種別ごとの回数）, artists（Set）, newTracks }
@@ -83,9 +82,6 @@ export function aggregate(records, opts) {
   // ---- 順位の移り変わり：年 → (アーティスト名 → { plays, ms })。絞り込みなしのときだけ数える ----
   const noFilter = artistFilter === null && albumFilter === null && trackFilter === null;
   const yearArtist = new Map();
-
-  // ---- 国・地域：国コード → { ms, plays, first, last, tracks: Map(trackId → 曲) } ----
-  const countryMap = new Map();
 
   // ---- 習慣：曜日×時間帯（7×24マス）の再生時間 ----
   // 普通の配列より速い「型付き配列」。index = 曜日 * 24 + 時
@@ -164,31 +160,8 @@ export function aggregate(records, opts) {
     heat[r.dow * 24 + r.hour] += r.ms;
     dayMap.set(r.date, (dayMap.get(r.date) || 0) + r.ms);
     platformMap.set(r.platform, (platformMap.get(r.platform) || 0) + r.ms);
-    if (r.country) {
-      let c = countryMap.get(r.country);
-      if (!c) { c = { code: r.country, ms: 0, plays: 0, first: r.date, last: r.date, tracks: new Map() }; countryMap.set(r.country, c); }
-      c.ms += r.ms; c.plays += p;
-      if (r.date < c.first) c.first = r.date;
-      if (r.date > c.last) c.last = r.date;
-      if (r.kind === 'music' && r.trackId) {
-        let t = c.tracks.get(r.trackId);
-        if (!t) { t = { id: r.trackId, name: r.track, artist: r.artist, album: r.album, plays: 0, ms: 0 }; c.tracks.set(r.trackId, t); }
-        t.plays += p; t.ms += r.ms;
-      }
-    }
 
-    // --- ポッドキャスト・動画の番組 ---
-    if (r.kind !== 'music') {
-      if (r.show) {
-        let s = showMap.get(r.show);
-        if (!s) { s = { name: r.show, plays: 0, ms: 0, episodes: new Set(), video: false, episodeId: null }; showMap.set(r.show, s); }
-        if (!s.episodeId && r.episodeId) s.episodeId = r.episodeId; // 番組の画像を取るための代表エピソード
-        s.plays += p; s.ms += r.ms;
-        if (r.episode) s.episodes.add(r.episode);
-        if (r.kind === 'video') s.video = true;
-      }
-      continue;
-    }
+    if (r.kind !== 'music') continue; // ポッドキャスト・動画は、ここまで（時間・時系列・ヒートマップ）だけ数える
 
     // --- ここから楽曲のみ ---
     musicCount++;
@@ -323,12 +296,12 @@ export function aggregate(records, opts) {
     tracks: topN([...trackLife.values()].filter(t => t.last < forgottenCutoff && t.plays >= FORGOTTEN_MIN_PLAYS), 'plays', 10),
   };
 
-  // ---- 順位の移り変わり：この期間の上位5組の、年ごとの順位（21位以下は「圏外」= null） ----
+  // ---- 順位の移り変わり：この期間の上位10組の、年ごとの順位（21位以下は「圏外」= null） ----
   let artistYears = null;
   if (noFilter && hasData) {
     const years = [];
     for (let y = splitDate(firstDate).y; y <= splitDate(lastDate).y; y++) years.push(y);
-    const top = topN([...artistMap.values()], 'plays', 5);
+    const top = topN([...artistMap.values()], 'plays', BUMP_ARTISTS);
     // 年ごとに全アーティストを並べて「名前 → 順位」の表を作る
     const rankOf = years.map(y => {
       const list = [...(yearArtist.get(y) || new Map()).entries()]
@@ -349,11 +322,6 @@ export function aggregate(records, opts) {
     };
   }
 
-  // ---- 国・地域：再生時間の多い順。各国でよく聴いた曲の上位3曲も付ける ----
-  const countries = [...countryMap.values()]
-    .sort((a, b) => b.ms - a.ms)
-    .map(c => ({ code: c.code, ms: c.ms, plays: c.plays, first: c.first, last: c.last, topTracks: topN([...c.tracks.values()], 'plays', 3) }));
-
   return {
     artistFocus,
     albumFocus,
@@ -372,8 +340,6 @@ export function aggregate(records, opts) {
       tracks: [...trackMap.values()],
       artists: [...artistMap.values()],
       albums: [...albumMap.values()],
-      // Set は表示に要らないので、エピソード数（数値）に変えて返す
-      shows: [...showMap.values()].map(s => ({ name: s.name, plays: s.plays, ms: s.ms, episodes: s.episodes.size, video: s.video, episodeId: s.episodeId })),
     },
     timeline: {
       monthly: hasData ? fillMonths(monthMap, firstDate, lastDate) : [],
@@ -385,7 +351,6 @@ export function aggregate(records, opts) {
     days: dayMap,  // 日付 → その日の再生時間（カレンダー用。期間・絞り込みに合わせたもの）
     forgotten,
     artistYears,   // 絞り込み中は null
-    countries,
     yearTotals,   // 年 → 1年ぶんの合計（データ全体。絞り込みなし）
     heatmap: heat,
     behavior: {
@@ -409,6 +374,8 @@ const FORGOTTEN_DAYS = 182;
 const FORGOTTEN_MIN_PLAYS = 3;
 // 「順位の移り変わり」で順位を出す範囲（これより下の年は「圏外」として線を途切れさせる）
 const BUMP_MAX_RANK = 20;
+// 「順位の移り変わり」に出すアーティストの数
+const BUMP_ARTISTS = 10;
 
 /** 20240501 の n 日後（n がマイナスなら n 日前）の日付を、同じ形式で返す */
 export function addDays(num, n) {

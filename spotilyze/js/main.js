@@ -12,7 +12,7 @@ import {
   renderBehaviorStats, renderHBar, renderBump, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
 } from './charts.js';
 import {
-  calendarYears, renderCalendar, scrollCalendarToLatest, renderBumpTable, renderCountryTrips, countryName, renderForgotten,
+  calendarYears, renderCalendar, scrollCalendarToLatest, renderBumpTable, renderForgotten,
 } from './insights.js';
 import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
 import { buildShareData, renderShareImage } from './share.js';
@@ -41,7 +41,6 @@ const state = {
   result: null,           // 最新の集計結果（表示の切り替えではこれを使い回す）
   bounds: null,           // データ全体の最初・最後の日付と、含まれる年
   range: { from: null, to: null }, // 期間フィルター（null = 制限なし）
-  hasShows: false,        // ポッドキャスト・動画のデータがあるか
   artist: null,           // アーティスト絞り込み（null = 全員）
   album: null,            // アルバムの絞り込み { name, artist }（null = 全アルバム）
   track: null,            // 曲の絞り込み { id, name }（null = 全曲）
@@ -86,8 +85,6 @@ const el = {
   behaviorStats: $('behavior-stats'),
   reasonChart: $('reason-chart'),
   platformChart: $('platform-chart'),
-  podcastSection: $('podcast-section'),
-  podcastRanking: $('podcast-ranking'),
   artistInput: $('artist-input'),
   artistList: $('artist-list'),
   filterChips: $('filter-chips'),
@@ -118,10 +115,6 @@ const el = {
   calYear: $('cal-year'),
   calPrev: $('cal-prev'),
   calNext: $('cal-next'),
-  countrySection: $('country-section'),
-  countryChart: $('country-chart'),
-  countryBox: $('country-box'),
-  countryTrips: $('country-trips'),
   forgottenSection: $('forgotten-section'),
   forgottenNote: $('forgotten-note'),
   forgotten: $('forgotten'),
@@ -219,7 +212,6 @@ async function handleFiles(files) {
   );
 
   if (state.records.length > 0) {
-    state.hasShows = state.records.some(r => r.kind === 'podcast' || r.kind === 'video');
     setupPeriodOptions();
     setupArtistOptions();
     const firstLoad = state.result === null;
@@ -483,7 +475,6 @@ el.artistInput.addEventListener('input', () => el.artistInput.setCustomValidity(
 el.ranking.addEventListener('click', onRankClick);
 el.yearCard.addEventListener('click', onRankClick);
 el.bumpTable.addEventListener('click', onRankClick);
-el.countryTrips.addEventListener('click', onRankClick);
 el.forgotten.addEventListener('click', onRankClick);
 
 function onRankClick(e) {
@@ -741,21 +732,6 @@ function render() {
     hydrateArtwork(el.forgotten);
   }
 
-  // 国・地域：国の記録が1件も無いデータ（古い形式など）ではセクションごと隠す
-  el.countrySection.hidden = res.countries.length === 0;
-  if (!el.countrySection.hidden) {
-    renderCountryTrips(el.countryTrips, res.countries, isArtworkEnabled());
-    hydrateArtwork(el.countryTrips);
-  }
-
-  // ポッドキャスト：データ全体に番組が1つも無いとき・絞り込み中は、セクションごと隠す
-  const showPodcast = state.hasShows && state.artist === null && state.album === null && state.track === null;
-  el.podcastSection.hidden = !showPodcast;
-  if (showPodcast) {
-    renderRanking(el.podcastRanking, res.rankings, { type: 'shows', metric: 'ms', count: 20, art: isArtworkEnabled() });
-    hydrateArtwork(el.podcastRanking);
-  }
-
   if (typeof Chart === 'undefined') return; // Chart.js が無いときは drawTimeline でメッセージ済み
   const total = res.behavior.musicCount;
   renderHBar('reason', el.reasonChart,
@@ -764,14 +740,6 @@ function render() {
   renderHBar('platform', el.platformChart,
     foldOther(res.behavior.platforms.map(p => ({ label: p.name, value: +(p.ms / 3600000).toFixed(2) })), 7),
     (v) => fmtHoursMin(v * 3600000));
-
-  // 国が1つだけならグラフは出さず、下の一文（「すべて日本で再生しています」）だけにする
-  el.countryBox.hidden = res.countries.length < 2;
-  if (!el.countryBox.hidden) {
-    renderHBar('country', el.countryChart,
-      foldOther(res.countries.map(c => ({ label: countryName(c.code), value: +(c.ms / 3600000).toFixed(2) })), 7),
-      (v) => fmtHoursMin(v * 3600000));
-  }
 
   // 順位の移り変わり：絞り込みなし、かつ2年以上にまたがるときだけ
   const ay = res.artistYears;
