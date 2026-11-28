@@ -520,6 +520,7 @@ function renderFocusCard(cardEl, c) {
     dl.append(div);
   }
 
+  // 上段：大きなジャケ写 ＋ 名前（と Spotify で開くリンク）／下段：順位・割合・初めて聴いた日
   const body = document.createElement('div');
   body.className = 'artist-body';
   const label = document.createElement('p');
@@ -532,7 +533,6 @@ function renderFocusCard(cardEl, c) {
     sub.textContent = c.sub;
     body.append(sub);
   }
-  body.append(dl);
   if (c.link) {
     const a = document.createElement('a');
     a.className = 'btn btn-small';
@@ -543,7 +543,10 @@ function renderFocusCard(cardEl, c) {
     body.append(a);
   }
 
-  cardEl.replaceChildren(avatar, body);
+  const head = document.createElement('div');
+  head.className = 'artist-head';
+  head.append(avatar, body);
+  cardEl.replaceChildren(head, dl);
 }
 
 // ---------- 読み込み結果 ----------

@@ -568,18 +568,18 @@ button.chip-name {
 }
 .share-preview .status { margin: 0; }
 
-/* アーティストの見出しカード */
-.artist-card { display: flex; align-items: center; gap: 16px; }
+/* アーティスト・アルバム・曲の見出しカード：上段＝大きなジャケ写＋名前、下段＝順位などの数字 */
+.artist-head { display: flex; align-items: center; gap: 20px; }
 .artist-avatar {
   flex: none;
-  width: 72px; height: 72px;
+  width: 96px; height: 96px;   /* スマホ。広い画面では下の @media で 128px */
   border-radius: 50%;
   display: grid;
   place-items: center;
   background: var(--surface-3);
   border: 1px solid var(--border);
   color: var(--muted);
-  font-size: 1.8rem;
+  font-size: 2.2rem;
   font-weight: 700;
   overflow: hidden;
 }
@@ -591,9 +591,12 @@ button.chip-name {
 .artist-body { min-width: 0; }
 .artist-label { margin: 0; font-size: 0.75rem; color: var(--muted); }
 .artist-name { margin: 0 0 6px; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; }
-.artist-facts { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 24px; }
-.artist-facts dt { font-size: 0.72rem; color: var(--muted); }
-.artist-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* 下段の数字。スマホ：薄いグレーの箱の中に「項目名 … 値」を3行で並べる */
+.artist-facts { margin: 16px 0 0; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); }
+.artist-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 14px; }
+.artist-facts > div + div { border-top: 1px solid var(--border); }
+.artist-facts dt { font-size: 0.8rem; color: var(--muted); }
+.artist-facts dd { margin: 0; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* サマリー：データ期間の1行 ＋ 4枚のカード（スマホ2列・PC4列） */
 .summary-grid {
@@ -815,6 +818,13 @@ button.rank-title {
   .card { padding: 28px 0; }
   .chart-box { height: 320px; }
   .dropzone { padding: 44px 16px; }
+  .artist-avatar { width: 128px; height: 128px; font-size: 2.8rem; }
+  .artist-name { font-size: 1.75rem; }
+  /* 広い画面：年まとめと同じ箱を3つ横に並べる */
+  .artist-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: none; border: 0; }
+  .artist-facts > div { display: block; padding: 12px 14px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); }
+  .artist-facts > div + div { border-top: 1px solid var(--border); }
+  .artist-facts dd { margin-top: 2px; font-size: 1.15rem; }
   /* 広い画面では3等分せず、左から必要な幅だけで並べる */
   .toc { display: flex; flex-wrap: wrap; }
   .toc-link { padding: 6px 14px; }
