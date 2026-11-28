@@ -66,8 +66,11 @@ export function aggregate(records, opts) {
   const showMap = new Map();    // 番組名 → { name, plays, ms, episodes:Set, video }
 
   // ---- 時系列 ----
-  const monthMap = new Map();   // 202405 → { music, podcast, video }（ミリ秒）
-  const yearMap = new Map();    // 2024 → { music, podcast, video }
+  // 202405（月）や 2024（年）→ { music, podcast, video（ミリ秒）, plays（種別ごとの回数）, artists（Set）, newTracks }
+  const monthMap = new Map();
+  const yearMap = new Map();
+  // 曲ごとの「初めて再生した記録」。期間に関係なくデータ全体から探す（＝本当に出会った月がわかる）
+  const trackFirst = new Map(); // trackId → record
 
   // ---- 習慣：曜日×時間帯（7×24マス）の再生時間 ----
   // 普通の配列より速い「型付き配列」。index = 曜日 * 24 + 時
@@ -79,11 +82,18 @@ export function aggregate(records, opts) {
   const platformMap = new Map(); // プラットフォーム → 再生時間（全種別）
 
   for (const r of records) {
-    if (r.date < from || r.date > to) continue; // 期間フィルター
-    if (r.kind === 'other') { otherCount++; continue; }
-
     const counted = r.ms >= thresholdMs; // しきい値以上なら「1再生」
     const p = counted ? 1 : 0;
+
+    // 「新しく聴き始めた曲」用：期間フィルターより前に見るので、選んだ期間の外の再生も比べられる
+    // （履歴ファイルは日付順とは限らないので、いちばん早い日付を探す）
+    if (counted && r.kind === 'music' && r.trackId) {
+      const f = trackFirst.get(r.trackId);
+      if (f === undefined || r.date < f.date) trackFirst.set(r.trackId, r);
+    }
+
+    if (r.date < from || r.date > to) continue; // 期間フィルター
+    if (r.kind === 'other') { otherCount++; continue; }
 
     // アーティストランキングは、絞り込み中でも「全員の中で何位か」を出すため、絞り込みより前に数える
     periodTotalMs += r.ms;
@@ -118,9 +128,10 @@ export function aggregate(records, opts) {
     if (r.date > lastDate) lastDate = r.date;
     if (counted) { plays++; byKind[r.kind].plays++; }
 
-    // 時系列・ヒートマップ・プラットフォームは「時間」なので、しきい値に関係なく全部足す
-    addKindMs(monthMap, r.y * 100 + r.mo, r.kind, r.ms);
-    addKindMs(yearMap, r.y, r.kind, r.ms);
+    // 時系列：時間はしきい値に関係なく全部足し、回数・アーティスト数は「1再生」だけ数える
+    addTimeline(timelineEntry(monthMap, r.y * 100 + r.mo), r, counted);
+    addTimeline(timelineEntry(yearMap, r.y), r, counted);
+    // ヒートマップ・プラットフォームは「時間」なので、しきい値に関係なく全部足す
     heat[r.dow * 24 + r.hour] += r.ms;
     platformMap.set(r.platform, (platformMap.get(r.platform) || 0) + r.ms);
 
@@ -163,6 +174,16 @@ export function aggregate(records, opts) {
   }
 
   const hasData = firstDate !== Infinity;
+
+  // 「新しく聴き始めた曲」：初めて再生した日が期間内で、絞り込みの条件にも合う曲を、その月・年に1つ数える
+  for (const r of trackFirst.values()) {
+    if (r.date < from || r.date > to) continue;
+    if (artistFilter !== null && r.artist !== artistFilter) continue;
+    if (albumFilter !== null && (r.album !== albumFilter.name || r.artist !== albumFilter.artist)) continue;
+    if (trackFilter !== null && r.trackId !== trackFilter) continue;
+    timelineEntry(monthMap, r.y * 100 + r.mo).newTracks++;
+    timelineEntry(yearMap, r.y).newTracks++;
+  }
 
   // アーティストの画像の代わりに使う「その人のいちばん聴いた曲」を決める
   // （履歴データにはアーティストIDが無く、写真を直接取れないため）
@@ -266,24 +287,42 @@ export function aggregate(records, opts) {
   };
 }
 
-/** Map の key に対して、種別ごとの再生時間を足す */
-function addKindMs(map, key, kind, ms) {
+/** 時系列の1か月（1年）ぶんの入れ物を取り出す。まだ無ければ 0 で作る */
+function timelineEntry(map, key) {
   let v = map.get(key);
-  if (!v) { v = { music: 0, podcast: 0, video: 0 }; map.set(key, v); }
-  v[kind] += ms;
+  if (!v) {
+    v = { music: 0, podcast: 0, video: 0, plays: { music: 0, podcast: 0, video: 0 }, artists: new Set(), newTracks: 0 };
+    map.set(key, v);
+  }
+  return v;
+}
+
+/** 1件の再生を、時系列の入れ物に足す */
+function addTimeline(v, r, counted) {
+  v[r.kind] += r.ms;
+  if (!counted) return;
+  v.plays[r.kind]++;
+  // Set は同じ値を1回しか持たないので、何回聴いても1組として数えられる
+  if (r.kind === 'music' && r.artist) v.artists.add(r.artist);
+}
+
+/** 入れ物を、グラフ用の行に変える（Set は表示に要らないので、人数＝数値にする） */
+function toRow(label, v) {
+  if (!v) return { label, music: 0, podcast: 0, video: 0, plays: { music: 0, podcast: 0, video: 0 }, artists: 0, newTracks: 0 };
+  return { label, music: v.music, podcast: v.podcast, video: v.video, plays: v.plays, artists: v.artists.size, newTracks: v.newTracks };
 }
 
 /**
  * 月別データを配列にする。1曲も聴かなかった月も 0 として入れる
  * （抜けがあるとグラフの横軸が詰まって、推移が読み取りにくくなるため）
- * @returns {{label: string, music: number, podcast: number, video: number}[]}
+ * @returns {{label: string, music: number, podcast: number, video: number,
+ *            plays: {music: number, podcast: number, video: number}, artists: number, newTracks: number}[]}
  */
 function fillMonths(map, firstDate, lastDate) {
   const s = splitDate(firstDate), e = splitDate(lastDate);
   const out = [];
   for (let y = s.y, m = s.m; y < e.y || (y === e.y && m <= e.m); ) {
-    const v = map.get(y * 100 + m) || { music: 0, podcast: 0, video: 0 };
-    out.push({ label: `${y}/${String(m).padStart(2, '0')}`, ...v });
+    out.push(toRow(`${y}/${String(m).padStart(2, '0')}`, map.get(y * 100 + m)));
     if (++m > 12) { m = 1; y++; }
   }
   return out;
@@ -292,8 +331,7 @@ function fillMonths(map, firstDate, lastDate) {
 function fillYears(map, firstDate, lastDate) {
   const out = [];
   for (let y = splitDate(firstDate).y; y <= splitDate(lastDate).y; y++) {
-    const v = map.get(y) || { music: 0, podcast: 0, video: 0 };
-    out.push({ label: String(y), ...v });
+    out.push(toRow(String(y), map.get(y)));
   }
   return out;
 }

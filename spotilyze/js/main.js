@@ -46,6 +46,7 @@ const state = {
   // 表示の設定（変えても再集計しない）
   rank: { type: 'artists', metric: 'plays', count: 25 },
   timelineUnit: 'monthly',
+  timelineMetric: 'time', // 推移グラフの指標：time / plays / newTracks / artists
 };
 
 // ---------- 画面の要素 ----------
@@ -68,6 +69,8 @@ const el = {
   rankCount: $('rank-count'),
   ranking: $('ranking'),
   timelineUnit: $('timeline-unit'),
+  timelineMetric: $('timeline-metric'),
+  timelineNote: $('timeline-note'),
   timelineChart: $('timeline-chart'),
   periodYear: $('period-year'),
   periodFrom: $('period-from'),
@@ -528,6 +531,7 @@ setupSegmented(el.rankType, (v) => { state.rank.type = v; drawRanking(); });
 setupSegmented(el.rankMetric, (v) => { state.rank.metric = v; drawRanking(); });
 el.rankCount.addEventListener('change', () => { state.rank.count = Number(el.rankCount.value); drawRanking(); });
 setupSegmented(el.timelineUnit, (v) => { state.timelineUnit = v; drawTimeline(); });
+setupSegmented(el.timelineMetric, (v) => { state.timelineMetric = v; drawTimeline(); });
 
 // ---------- スマホ用：ハンバーガーメニューで開く条件パネル ----------
 // （PCでは CSS でハンバーガーを隠し、条件バーを上部に常に出しているので、ここは関係しない）
@@ -642,12 +646,35 @@ function drawRanking() {
 
 function drawTimeline() {
   if (!state.result) return;
+
+  // 絞り込み中はアーティストが1組だけなので、「アーティスト」の推移は意味がない → ボタンを隠す
+  const filtered = state.artist !== null || state.album !== null || state.track !== null;
+  const artistsBtn = el.timelineMetric.querySelector('[data-value="artists"]');
+  artistsBtn.hidden = filtered;
+  if (filtered && state.timelineMetric === 'artists') {
+    // 隠したボタンが選ばれていたら「時間」に戻す
+    state.timelineMetric = 'time';
+    for (const b of el.timelineMetric.querySelectorAll('button')) {
+      b.setAttribute('aria-pressed', String(b.dataset.value === 'time'));
+    }
+  }
+
+  // 選んだ指標の説明文
+  const sec = state.thresholdSec;
+  const playRule = sec > 0 ? `${sec}秒以上の再生` : 'すべての再生';
+  el.timelineNote.textContent = {
+    time: '楽曲・ポッドキャスト・動画の再生時間（短い再生も含む）',
+    plays: `${playRule}を1回として数えています`,
+    newTracks: `その曲を初めて再生した月（年）に1曲として数えています。読み込んだデータ全体で判定（${playRule}が対象）`,
+    artists: `その月（年）に1回以上再生したアーティストの数（${playRule}が対象）`,
+  }[state.timelineMetric];
+
   // CDN に繋がらない等で Chart.js が読み込めなかった場合は、グラフの代わりにメッセージを出す
   if (typeof Chart === 'undefined') {
     el.timelineChart.parentElement.textContent = 'グラフ描画ライブラリを読み込めませんでした（ネット接続を確認してください）';
     return;
   }
-  renderTimeline(el.timelineChart, state.result.timeline[state.timelineUnit]);
+  renderTimeline(el.timelineChart, state.result.timeline[state.timelineUnit], state.timelineMetric);
 }
 
 function showDashboard(show) {

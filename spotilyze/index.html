@@ -87,7 +87,7 @@
       <p class="intro-lead">あなたの Spotify の再生履歴から、<br class="sp-only">よく聴く曲・時間帯・聴き方のクセを可視化します。</p>
       <ul class="features">
         <li><strong>ランキング</strong>曲・アーティスト・アルバムのトップ</li>
-        <li><strong>推移</strong>月別・年別の再生時間</li>
+        <li><strong>推移</strong>再生時間・回数・新しく聴いた曲の数</li>
         <li><strong>習慣</strong>曜日 × 時間帯のヒートマップ</li>
         <li><strong>クセ</strong>スキップ率・シャッフル率・端末</li>
       </ul>
@@ -195,16 +195,25 @@
     <!-- 時系列 -->
     <section class="card">
       <div class="section-head">
-        <h2>再生時間の推移</h2>
+        <h2>推移</h2>
         <div class="toolbar">
+          <!-- 何の推移を出すか。「アーティスト」は絞り込み中は1組にしかならないので、JS で隠す -->
+          <div class="segmented" id="timeline-metric" role="group" aria-label="グラフの指標">
+            <button type="button" data-value="time" aria-pressed="true">時間</button>
+            <button type="button" data-value="plays" aria-pressed="false">回数</button>
+            <button type="button" data-value="newTracks" aria-pressed="false">新しい曲</button>
+            <button type="button" data-value="artists" aria-pressed="false">アーティスト</button>
+          </div>
           <div class="segmented" id="timeline-unit" role="group" aria-label="集計単位">
             <button type="button" data-value="monthly" aria-pressed="true">月別</button>
             <button type="button" data-value="yearly" aria-pressed="false">年別</button>
           </div>
         </div>
       </div>
+      <!-- 選んだ指標の説明（JS で書き換える） -->
+      <p id="timeline-note" class="section-note timeline-note"></p>
       <!-- Chart.js は親要素の大きさに合わせて描くので、高さを決めた箱で包む -->
-      <div class="chart-box"><canvas id="timeline-chart" aria-label="再生時間の推移グラフ" role="img"></canvas></div>
+      <div class="chart-box"><canvas id="timeline-chart" aria-label="推移グラフ" role="img"></canvas></div>
     </section>
 
     <!-- 習慣：曜日×時間帯ヒートマップ -->

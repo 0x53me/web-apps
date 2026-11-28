@@ -219,33 +219,58 @@ export function applyChartTheme() {
 }
 
 /**
- * 月別 or 年別の再生時間を、種別ごとの積み上げ棒グラフで描く
+ * 推移グラフで切り替えられる指標の一覧。
+ * stacked: true … 楽曲・ポッドキャスト・動画の積み上げ ／ false … 楽曲だけの1系列
+ * value: 1行（1か月 or 1年）から、その種別の値を取り出す関数
+ * precision: 0 … 回数や曲数の軸に「0.5 曲」のような半端な目盛りを出さない（時間は小数もあり得るので指定しない）
+ */
+const TIMELINE_METRICS = {
+  time:      { unit: '時間', stacked: true,  value: (r, k) => +(r[k] / 3600000).toFixed(2), // ミリ秒 → 時間
+               fmt: (v) => v.toFixed(1), precision: undefined },
+  plays:     { unit: '回',   stacked: true,  value: (r, k) => r.plays[k], fmt: fmtInt, precision: 0 },
+  newTracks: { unit: '曲',   stacked: false, label: '新しく聴いた曲', value: (r) => r.newTracks, fmt: fmtInt, precision: 0 },
+  artists:   { unit: '組',   stacked: false, label: '聴いたアーティスト', value: (r) => r.artists, fmt: fmtInt, precision: 0 },
+};
+
+/**
+ * 月別 or 年別の推移を棒グラフで描く
  * @param {HTMLCanvasElement} canvas
  * @param {object[]} rows  timeline.monthly または timeline.yearly
+ * @param {'time'|'plays'|'newTracks'|'artists'} metricKey  何の推移を出すか
  */
-export function renderTimeline(canvas, rows) {
+export function renderTimeline(canvas, rows, metricKey = 'time') {
+  const metric = TIMELINE_METRICS[metricKey];
   const labels = rows.map(r => r.label);
   // 色は「種別」に固定で結びつける（期間を変えて種別が減っても、色が入れ替わらないように）
   const colors = { music: cssVar('--chart-1'), podcast: cssVar('--chart-2'), video: cssVar('--chart-3') };
   const surface = cssVar('--surface');
-  // データがある種別だけをグラフに出す（ポッドキャストを聴かない人には凡例も出さない）
-  const datasets = Object.keys(KIND_LABEL)
-    .filter(k => rows.some(r => r[k] > 0))
-    .map(k => ({
-      label: KIND_LABEL[k],
-      data: rows.map(r => +(r[k] / 3600000).toFixed(2)), // ミリ秒 → 時間
-      backgroundColor: colors[k],
-      borderColor: surface,           // 積み上げの境目に背景色の細い隙間を入れて、色の区切りを見やすく
-      borderWidth: { top: 2 },
-      borderRadius: 4,
-      borderSkipped: 'start',
-      stack: 'total',
-    }));
+  // 棒の共通の見た目。borderColor：積み上げの境目に背景色の細い隙間を入れて、色の区切りを見やすく
+  const bar = { borderColor: surface, borderWidth: { top: 2 }, borderRadius: 4, borderSkipped: 'start', stack: 'total' };
+  // 積み上げのときは、データがある種別だけを出す（ポッドキャストを聴かない人には凡例も出さない）
+  const datasets = metric.stacked
+    ? Object.keys(KIND_LABEL)
+        .filter(k => rows.some(r => metric.value(r, k) > 0))
+        .map(k => ({ label: KIND_LABEL[k], data: rows.map(r => metric.value(r, k)), backgroundColor: colors[k], ...bar }))
+    : [{ label: metric.label, data: rows.map(r => metric.value(r)), backgroundColor: colors.music, ...bar }];
+
+  // 指標によって変わる設定（軸の名前・ツールチップ・凡例）
+  const tooltip = {
+    label: (ctx) => `${ctx.dataset.label}: ${metric.fmt(ctx.parsed.y)} ${metric.unit}`,
+    // 合計は、2種類以上を積み上げているときだけ出す（1種類なら上の行と同じになるため）
+    footer: (items) => items.length > 1
+      ? `合計: ${metric.fmt(items.reduce((s, i) => s + i.parsed.y, 0))} ${metric.unit}` : '',
+  };
+  const showLegend = datasets.length > 1; // 1系列なら見出しで内容がわかるので凡例は出さない
 
   if (charts.timeline) {
-    charts.timeline.data.labels = labels;
-    charts.timeline.data.datasets = datasets;
-    charts.timeline.update();
+    const c = charts.timeline;
+    c.data.labels = labels;
+    c.data.datasets = datasets;
+    c.options.scales.y.title.text = metric.unit;
+    c.options.scales.y.ticks.precision = metric.precision;
+    c.options.plugins.tooltip.callbacks = tooltip;
+    c.options.plugins.legend.display = showLegend;
+    c.update();
     return;
   }
 
@@ -260,17 +285,12 @@ export function renderTimeline(canvas, rows) {
       interaction: { mode: 'index', intersect: false }, // 棒の近くに触れるだけでツールチップ表示
       scales: {
         x: { stacked: true, ticks: { color: text, maxRotation: 0, autoSkip: true }, grid: { display: false } },
-        y: { stacked: true, ticks: { color: text }, grid: { color: grid },
-             title: { display: true, text: '時間', color: text } },
+        y: { stacked: true, beginAtZero: true, ticks: { color: text, precision: metric.precision }, grid: { color: grid },
+             title: { display: true, text: metric.unit, color: text } },
       },
       plugins: {
-        legend: { labels: { color: text, boxWidth: 12 } },
-        tooltip: {
-          callbacks: {
-            label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)} 時間`,
-            footer: (items) => `合計: ${items.reduce((s, i) => s + i.parsed.y, 0).toFixed(1)} 時間`,
-          },
-        },
+        legend: { display: showLegend, labels: { color: text, boxWidth: 12 } },
+        tooltip: { callbacks: tooltip },
       },
     },
   });
