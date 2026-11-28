@@ -208,6 +208,31 @@ h2 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 600; letter-spacing: -0.0
 .dropzone.is-compact .dropzone-title { font-size: 0.85rem; font-weight: 400; color: var(--muted); }
 .dropzone.is-compact .upload-buttons { margin-top: 6px; }
 
+/* ---------- 目次（ファイル選択の下） ---------- */
+/* 線画アイコン＋文字の控えめなボタンを横に並べる。狭い画面では3等分 */
+.toc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.toc[hidden] { display: none; }
+.toc-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s;
+}
+.toc-link:hover { background: var(--surface-2); border-color: var(--border-strong); }
+.toc-link[hidden] { display: none; }
+.toc-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
 .status { margin: 12px 0 0; font-size: 0.88rem; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 .status:empty { display: none; }
 /* 読み込み中のくるくる */
@@ -800,6 +825,9 @@ button.rank-title {
   .card { padding: 28px 0; }
   .chart-box { height: 320px; }
   .dropzone { padding: 44px 16px; }
+  /* 広い画面では3等分せず、左から必要な幅だけで並べる */
+  .toc { display: flex; flex-wrap: wrap; }
+  .toc-link { padding: 6px 14px; }
 
   /* PCでは条件が常に見えるので、ハンバーガー・暗い幕・パネルの見出しは不要（見出しは下の広い画面用で復活） */
   .menu-btn, .drawer-backdrop { display: none !important; }

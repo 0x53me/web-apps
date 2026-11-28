@@ -89,6 +89,23 @@
     </details>
   </section>
 
+  <!-- ===== 目次：押すと各セクションへスクロールする（データ読み込み後だけ表示） ===== -->
+  <!-- href="#..." はページ内リンク。JS では固定ヘッダーに隠れないよう位置を調整してスクロールする -->
+  <nav id="toc" class="toc" aria-label="目次" hidden>
+    <a href="#ranking-section" id="toc-ranking" class="toc-link">
+      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+      ランキング
+    </a>
+    <a href="#timeline-section" class="toc-link">
+      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>
+      推移
+    </a>
+    <a href="#heatmap-section" class="toc-link">
+      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      聴く時間帯
+    </a>
+  </nav>
+
   <!-- ===== データ未読み込み時の案内 ===== -->
   <section id="guide" class="guide">
     <!-- 4つの機能紹介：枠のない4列＋小さな線画アイコン -->
@@ -215,7 +232,7 @@
     </section>
 
     <!-- 時系列 -->
-    <section class="card">
+    <section class="card" id="timeline-section">
       <div class="section-head">
         <h2>推移</h2>
         <div class="toolbar">
@@ -239,7 +256,7 @@
     </section>
 
     <!-- 習慣：曜日×時間帯ヒートマップ -->
-    <section class="card">
+    <section class="card" id="heatmap-section">
       <div class="section-head">
         <h2>聴く時間帯</h2>
         <p class="section-note">曜日 × 開始時刻（日本時間）ごとの再生時間</p>

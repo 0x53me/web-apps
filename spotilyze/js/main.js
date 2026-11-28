@@ -92,6 +92,8 @@ const el = {
   shareBtn: $('share-btn'),
   shareDialog: $('share-dialog'),
   rankingSection: $('ranking-section'),
+  toc: $('toc'),
+  tocRanking: $('toc-ranking'),
   controls: $('controls'),
   menuBtn: $('menu-btn'),
   menuDot: $('menu-dot'),
@@ -592,6 +594,28 @@ window.matchMedia('(min-width: 720px)').addEventListener('change', (e) => { if (
 // 「画像で共有」を押したら、パネルを閉じてからプレビューを出す
 el.shareBtn.addEventListener('click', closeDrawer);
 
+// ---------- 目次 ----------
+// 目次のリンクを押したら、そのセクションの見出しが「固定ヘッダー（と、タブレット幅の固定バー）」の
+// すぐ下に来るようにスクロールする。ふつうのページ内リンクだと見出しがヘッダーの裏に隠れるため。
+// （URL に #ranking-section などを付けないので、戻るボタンの動きも今までどおり）
+el.toc.addEventListener('click', (e) => {
+  const link = e.target.closest('a.toc-link');
+  if (!link) return;
+  const target = document.querySelector(link.getAttribute('href'));
+  if (!target) return;
+  e.preventDefault();
+
+  let offset = document.querySelector('.site-header').offsetHeight + 12;
+  // 720〜1023px では条件バーも上に固定されているので、その高さも足す
+  if (window.matchMedia('(min-width: 720px) and (max-width: 1023.98px)').matches) {
+    offset += el.controls.offsetHeight + 8;
+  }
+  const top = target.getBoundingClientRect().top + window.scrollY - offset;
+  // 「視差効果を減らす」設定の人には、なめらかスクロールをしない
+  const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
+});
+
 /** スマホのパネル見出しの下に出す「今の条件」（例：「2024年 · Paper Lanterns · 30秒以上」）を更新する */
 function updateControlsSummary() {
   const opt = el.periodYear.selectedOptions[0];
@@ -654,6 +678,7 @@ function render() {
   renderSummary(el.summary, res.summary, state.thresholdSec);
   // 曲で絞り込み中は1曲しかないので、ランキングは隠す
   el.rankingSection.hidden = state.track !== null;
+  el.tocRanking.hidden = el.rankingSection.hidden; // 目次の「ランキング」も一緒に隠す
   drawRanking();
   drawTimeline();
   renderHeatmap(el.heatmap, el.heatmapPeak, res.heatmap);
@@ -737,7 +762,8 @@ function showDashboard(show) {
   el.guide.hidden = show;        // 読み込み後は案内を隠す
   el.hero.hidden = show;         // 見出しの一文も、読み込み後は不要なので隠す
   el.resetBtn.hidden = !show;
-  el.menuBtn.hidden = !show;     // ハンバーガーはデータを読み込んだ後だけ出す（スマホのみ）
+  el.toc.hidden = !show;         // 目次はデータを読み込んだ後だけ
+  el.menuBtn.hidden = !show;    // ハンバーガーはデータを読み込んだ後だけ出す（スマホのみ）
   if (!show) closeDrawer();
   el.dropzone.classList.toggle('is-compact', show);
 }
