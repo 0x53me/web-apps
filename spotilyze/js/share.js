@@ -28,8 +28,9 @@ const nf = new Intl.NumberFormat('ja-JP');
  * @param {object} result  aggregate() の結果
  * @param {string|null} artist  アーティスト絞り込み中ならその名前
  * @param {{id: string, name: string}|null} [track]  曲で絞り込み中ならその曲
+ * @param {{name: string, artist: string}|null} [album]  アルバムで絞り込み中ならそのアルバム
  */
-export function buildShareData(result, artist, track = null) {
+export function buildShareData(result, artist, track = null, album = null) {
   const s = result.summary;
   // 曜日×時間帯で一番多いマス
   let peak = -1, peakMs = 0;
@@ -43,10 +44,11 @@ export function buildShareData(result, artist, track = null) {
     ? topN(result.rankings.albums, 'plays', 5).map(a => ({ name: a.name, sub: '', value: a.plays, artId: a.trackId, round: false }))
     : topN(result.rankings.artists, 'plays', 5).map(a => ({ name: a.name, sub: '', value: a.plays, artId: a.trackId, round: true }));
 
-  // 曲で絞り込み中：ランキングは1曲しかないので、2つ目のリストは載せない
-  if (track) {
+  // 曲・アルバムで絞り込み中：2つ目のリスト（アーティスト・アルバム）は1件しかないので載せない
+  // タイトルはいちばん下の段（曲 › アルバム）の名前
+  if (track || album) {
     return {
-      title: result.trackFocus?.name || track.name || '（不明）',
+      title: track ? (result.trackFocus?.name || track.name || '（不明）') : album.name,
       period: s.firstDate ? `${fmtDate(s.firstDate)} – ${fmtDate(s.lastDate)}` : 'データなし',
       hours: s.totalMs / 3600000,
       plays: s.plays,

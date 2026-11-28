@@ -125,11 +125,8 @@
         <input id="artist-input" type="search" list="artist-list" placeholder="アーティスト名"
                autocomplete="off" enterkeyhint="search">
         <datalist id="artist-list"></datalist>
-        <!-- 絞り込み中（アーティスト or 曲）は入力欄の代わりにこの「チップ」を出す -->
-        <span id="artist-chip" class="chip" hidden>
-          <span id="artist-chip-name" class="chip-name"></span>
-          <button id="artist-clear" type="button" class="chip-clear" aria-label="絞り込みを解除">✕</button>
-        </span>
+        <!-- 絞り込み中は入力欄の代わりに「チップ」を並べる（例：アーティスト › 💿アルバム › ♪曲）。中身は JS で作る -->
+        <span id="filter-chips" class="filter-chips" hidden></span>
       </div>
       <label class="control">
         「1再生」とみなす最低再生時間
@@ -147,7 +144,7 @@
 
     <div id="summary" class="summary-grid"></div>
 
-    <!-- ランキング（曲で絞り込んでいるときは1曲しかないので隠す） -->
+    <!-- ランキング（曲で絞り込んでいるときは1曲しかないので隠す。名前を押すとさらに絞り込める） -->
     <section class="card" id="ranking-section">
       <div class="section-head">
         <h2>ランキング</h2>

@@ -28,13 +28,18 @@ const REASON_LABEL = {
  * @param {number|null} opts.from    期間の開始日（20240101 形式。null なら制限なし）
  * @param {number|null} opts.to      期間の終了日（同上）
  * @param {string|null} [opts.artist] アーティスト絞り込み（null なら全員）
+ * @param {{name: string, artist: string}|null} [opts.album] アルバムの絞り込み（null なら全アルバム）
  * @param {string|null} [opts.trackId] 曲の絞り込み（spotify_track_uri の ID。null なら全曲）
+ * ※ アーティスト・アルバム・曲は同時に指定できる（例：アーティスト → その中の曲、の段階的な絞り込み）
  */
 export function aggregate(records, opts) {
   const { thresholdMs } = opts;
   const artistFilter = opts.artist ?? null;
+  const albumFilter = opts.album ?? null;
+  const albumFilterKey = albumFilter ? (albumFilter.artist || '') + '\u0000' + albumFilter.name : null;
   const trackFilter = opts.trackId ?? null;
   const trackAll = new Map(); // 曲の絞り込み中だけ使う：全曲の回数（「何位か」を出すため）
+  const albumAll = new Map(); // アルバムの絞り込み中だけ使う：全アルバムの回数（同上）
   let periodTotalMs = 0; // 期間内の全再生時間（絞り込み前）。「全体の何%」の計算用
   // 制限なしのときは、どんな日付も通る値にしておく（ループ内の if を1つで済ませるため）
   const from = opts.from ?? 0;
@@ -95,9 +100,16 @@ export function aggregate(records, opts) {
       t.plays += p; t.ms += r.ms;
     }
 
-    // アーティスト絞り込み：そのアーティストの楽曲以外は、ここから先の集計に入れない
+    if (albumFilter !== null && r.kind === 'music' && r.album) {
+      const key = (r.artist || '') + '\u0000' + r.album;
+      let a = albumAll.get(key);
+      if (!a) { a = { key, plays: 0, ms: 0 }; albumAll.set(key, a); }
+      a.plays += p; a.ms += r.ms;
+    }
+
+    // 絞り込み：条件に合わない再生は、ここから先の集計に入れない（指定された条件はすべて満たす必要がある）
     if (artistFilter !== null && (r.kind !== 'music' || r.artist !== artistFilter)) continue;
-    // 曲の絞り込み：その曲以外は、ここから先の集計に入れない
+    if (albumFilter !== null && (r.kind !== 'music' || r.album !== albumFilter.name || r.artist !== albumFilter.artist)) continue;
     if (trackFilter !== null && r.trackId !== trackFilter) continue;
 
     totalMs += r.ms;
@@ -195,8 +207,26 @@ export function aggregate(records, opts) {
     uniqueArtists = me && me.plays > 0 ? 1 : 0;
   }
 
+  // 絞り込み中のアルバムの「全体の中での位置づけ」
+  let albumFocus = null;
+  if (albumFilter !== null) {
+    const me = albumAll.get(albumFilterKey);
+    const ranked = topN([...albumAll.values()], 'plays', Infinity);
+    const idx = me ? ranked.indexOf(me) : -1;
+    albumFocus = {
+      name: albumFilter.name,
+      artist: albumFilter.artist,
+      rank: idx >= 0 ? idx + 1 : null,
+      totalAlbums: ranked.length,
+      share: periodTotalMs > 0 ? totalMs / periodTotalMs : 0,
+      trackId: albumMap.get(albumFilterKey)?.trackId ?? null, // ジャケ写を取るための収録曲
+    };
+    uniqueArtists = me && me.plays > 0 ? 1 : 0;
+  }
+
   return {
     artistFocus,
+    albumFocus,
     trackFocus,
     summary: {
       totalMs,
@@ -284,16 +314,22 @@ export function topN(items, metric, n) {
 /**
  * 絞り込み候補にするアーティストの一覧と、各アーティストを初めて聴いた日を作る（読み込み時に1回だけ）
  * あわせて、各曲を初めて聴いた日も作る（曲の絞り込みの見出しカード用）
- * @returns {{names: string[], firstListen: Map<string, number>, trackFirstListen: Map<string, number>}}
+ * （アルバムの初めて聴いた日のキーは "アーティスト\u0000アルバム"）
+ * @returns {{names: string[], firstListen: Map<string, number>, trackFirstListen: Map<string, number>, albumFirstListen: Map<string, number>}}
  *          names は再生時間の多い順
  */
 export function artistIndex(records) {
-  const ms = new Map(), first = new Map(), trackFirst = new Map();
+  const ms = new Map(), first = new Map(), trackFirst = new Map(), albumFirst = new Map();
   for (const r of records) {
     if (r.kind !== 'music') continue;
     if (r.trackId) {
       const tf = trackFirst.get(r.trackId);
       if (tf === undefined || r.date < tf) trackFirst.set(r.trackId, r.date);
+    }
+    if (r.album) {
+      const key = (r.artist || '') + '\u0000' + r.album;
+      const af = albumFirst.get(key);
+      if (af === undefined || r.date < af) albumFirst.set(key, r.date);
     }
     if (!r.artist) continue;
     ms.set(r.artist, (ms.get(r.artist) || 0) + r.ms);
@@ -301,7 +337,7 @@ export function artistIndex(records) {
     if (f === undefined || r.date < f) first.set(r.artist, r.date);
   }
   const names = [...ms.keys()].sort((a, b) => ms.get(b) - ms.get(a));
-  return { names, firstListen: first, trackFirstListen: trackFirst };
+  return { names, firstListen: first, trackFirstListen: trackFirst, albumFirstListen: albumFirst };
 }
 
 /** 全レコードの最初と最後の日付（期間フィルターの選択範囲に使う） */

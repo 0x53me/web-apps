@@ -336,6 +336,22 @@ main > *, #dashboard > *, .two-col > * { min-width: 0; }
 }
 .chip-clear:hover { background: color-mix(in srgb, var(--accent-text) 30%, transparent); }
 
+/* 段階的な絞り込みのチップ列（アーティスト › 💿アルバム › ♪曲） */
+.filter-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; }
+.chip-sep { color: var(--muted); font-weight: 700; }
+/* 途中の段の名前はボタン（押すとその段まで戻る）。見た目は文字のまま */
+button.chip-name {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent-text) 40%, transparent);
+  text-underline-offset: 3px;
+}
+
 /* ON/OFF スイッチ：本物の checkbox は見えなくして、横の「つまみ」の見た目で表す */
 .switch { cursor: pointer; user-select: none; }
 .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }

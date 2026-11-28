@@ -104,8 +104,8 @@ export function renderRanking(listEl, rankings, view) {
     const body = document.createElement('div');
     body.className = 'rank-body';
 
-    // 曲・アーティスト → 押すと絞り込むボタン、それ以外 → ただの文字
-    const clickable = view.type === 'tracks' || view.type === 'artists';
+    // 曲・アーティスト・アルバム → 押すと絞り込むボタン、それ以外（番組） → ただの文字
+    const clickable = view.type === 'tracks' || view.type === 'artists' || view.type === 'albums';
     const title = document.createElement(clickable ? 'button' : 'span');
     title.className = 'rank-title';
     title.textContent = item.name || '（不明）';
@@ -117,6 +117,12 @@ export function renderRanking(listEl, rankings, view) {
     if (view.type === 'tracks') {
       title.dataset.trackId = item.id;
       title.title = 'この曲で絞り込む';
+    }
+    if (view.type === 'albums') {
+      // 同じ名前のアルバムを区別するため、アーティスト名もいっしょに持たせる
+      title.dataset.album = item.name;
+      title.dataset.albumArtist = item.artist || '';
+      title.title = 'このアルバムで絞り込む';
     }
 
     const sub = document.createElement('span');
@@ -450,7 +456,27 @@ export function renderTrackCard(cardEl, focus, firstListen) {
   });
 }
 
-/** 見出しカードの共通部分（アーティスト・曲で使い回す） */
+/**
+ * アルバムで絞り込んでいるときの見出しカード
+ * @param {object} focus  aggregate() の結果の albumFocus
+ * @param {number|undefined} firstListen  そのアルバムを初めて聴いた日（全データ中）
+ */
+export function renderAlbumCard(cardEl, focus, firstListen) {
+  renderFocusCard(cardEl, {
+    label: 'アルバムで絞り込み中',
+    name: focus.name,
+    sub: focus.artist || '',
+    artId: focus.trackId,
+    round: false,
+    facts: [
+      ['この期間の順位', focus.rank ? `${fmtInt(focus.rank)} 位 / ${fmtInt(focus.totalAlbums)} 枚` : '—'],
+      ['総再生時間に占める割合', (focus.share * 100).toFixed(1) + '%'],
+      ['初めて聴いた日', firstListen ? fmtDate(firstListen) : '—'],
+    ],
+  });
+}
+
+/** 見出しカードの共通部分（アーティスト・アルバム・曲で使い回す） */
 function renderFocusCard(cardEl, c) {
   // 名前はユーザー由来なので textContent で入れる
   const avatar = artSlot(c.name, 'track', c.artId); // 頭文字（ジャケ写 ON なら画像に差し替わる）
