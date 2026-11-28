@@ -1,0 +1,6 @@
+# Spotify の実データ（個人情報を含む）は絶対にコミットしない
+Streaming_History*.json
+StreamingHistory*.json
+my_spotify_data*/
+Spotify Extended Streaming History/
+*.zip

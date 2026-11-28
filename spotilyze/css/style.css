@@ -1,0 +1,167 @@
+/* =============================================================
+   style.css
+   色は :root の「変数（カスタムプロパティ）」にまとめておき、
+   ダークモードではその値だけを差し替える。
+   （段階5でデザインを本格的に調整する。今は最低限の見た目）
+   ============================================================= */
+
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1a1d23;
+  --muted: #5d6573;
+  --border: #e1e4ea;
+  --accent: #14a36b;        /* アクセント色（緑系） */
+  --accent-text: #ffffff;
+  --ok: #14a36b;
+  --ng: #d64545;
+  --radius: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115;
+    --surface: #181b21;
+    --text: #e9ecf1;
+    --muted: #9aa3b2;
+    --border: #2a2f38;
+    --accent: #2fd48a;
+    --accent-text: #0b1a12;
+    --ok: #2fd48a;
+    --ng: #ff6b6b;
+  }
+}
+
+* { box-sizing: border-box; }
+
+/* hidden 属性を付けた要素は、display を指定したクラスより優先して必ず隠す */
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  line-height: 1.6;
+}
+
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 16px 32px;
+  display: grid;
+  gap: 16px;
+}
+
+/* ---------- ヘッダー・フッター ---------- */
+.site-header {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px 16px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.logo { margin: 0; font-size: 1.6rem; letter-spacing: 0.02em; }
+.badge-private {
+  font-size: 0.8rem;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.site-footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.8rem;
+  padding: 24px 16px 40px;
+}
+
+/* ---------- 共通パーツ ---------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+h2 { margin: 0 0 8px; font-size: 1.15rem; }
+
+.btn {
+  display: inline-block;
+  font: inherit;
+  font-size: 0.95rem;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+.btn-ghost { background: transparent; color: var(--muted); }
+
+/* ---------- アップロード ---------- */
+.dropzone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 32px 16px;
+  text-align: center;
+  transition: border-color 0.15s, background 0.15s;
+}
+.dropzone.is-dragover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.dropzone-title { margin: 0; font-weight: 600; }
+.dropzone-sub { margin: 4px 0 12px; color: var(--muted); font-size: 0.9rem; }
+.upload-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* 読み込み後はドロップエリアを小さくする */
+.dropzone.is-compact { padding: 12px; }
+.dropzone.is-compact .dropzone-title { font-size: 0.9rem; font-weight: 400; color: var(--muted); }
+.dropzone.is-compact .dropzone-sub { display: none; }
+.dropzone.is-compact .upload-buttons { margin-top: 8px; }
+
+.status { margin: 12px 0 0; font-size: 0.9rem; color: var(--muted); }
+.status:empty { display: none; }
+
+.load-report { list-style: none; margin: 8px 0 0; padding: 0; font-size: 0.85rem; }
+.load-report:empty { display: none; }
+.load-report li { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 4px 0; border-top: 1px solid var(--border); }
+.load-report .file-name { font-weight: 600; word-break: break-all; }
+.load-report .ok .file-name { color: var(--ok); }
+.load-report .ng .file-name { color: var(--ng); }
+.load-report .file-detail { color: var(--muted); }
+
+/* ---------- 案内 ---------- */
+.guide ol { padding-left: 1.4em; margin: 0 0 12px; }
+.guide li { margin-bottom: 4px; }
+.guide code { font-size: 0.85em; background: var(--bg); padding: 1px 4px; border-radius: 4px; word-break: break-all; }
+.note { margin: 0; font-size: 0.85rem; color: var(--muted); }
+
+/* ---------- ダッシュボード ---------- */
+#dashboard { display: grid; gap: 16px; }
+#dashboard[hidden] { display: none; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
+.control { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.9rem; }
+.control-input { display: inline-flex; align-items: center; gap: 6px; }
+.control input[type="number"] {
+  width: 5em;
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* サマリーカード：画面幅に応じて列数が自動で変わる */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.stat-wide { grid-column: 1 / -1; }
+.stat-label { margin: 0; font-size: 0.8rem; font-weight: 500; color: var(--muted); }
+.stat-value { margin: 4px 0; font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
+.stat-sub { margin: 0; font-size: 0.8rem; color: var(--muted); }

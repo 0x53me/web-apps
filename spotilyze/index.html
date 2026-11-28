@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spotilyze</title>
+<meta name="description" content="Spotifyの拡張ストリーミング履歴をブラウザ内だけで分析・可視化するツール">
+<!--
+  Content-Security-Policy（CSP）: ブラウザに「このページが通信してよい相手」を宣言する仕組み。
+  connect-src 'self' により、JavaScript から外部サーバーへデータを送る通信（fetch など）を
+  ブラウザ自身がブロックします。＝ 万一コードにミスがあっても履歴データは外に出ません。
+  script-src に cdnjs を許可しているのは、段階3で Chart.js を読み込むためです。
+-->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<link rel="stylesheet" href="css/style.css">
+<!-- type="module" にすると import/export が使え、ファイルを分割できる -->
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+
+<header class="site-header">
+  <h1 class="logo">Spotilyze</h1>
+  <span class="badge-private">🔒 データはブラウザの外に送信されません</span>
+</header>
+
+<main>
+  <!-- ===== アップロード領域（常に表示。読み込み後はコンパクトになる） ===== -->
+  <section id="upload" class="card upload">
+    <div id="dropzone" class="dropzone" tabindex="0">
+      <p class="dropzone-title">JSONファイルをここにドラッグ＆ドロップ</p>
+      <p class="dropzone-sub">または</p>
+      <div class="upload-buttons">
+        <label class="btn btn-primary">
+          ファイルを選択（複数可）
+          <input id="file-input" type="file" accept=".json,application/json" multiple hidden>
+        </label>
+        <button id="sample-btn" class="btn" type="button">サンプルデータで試す</button>
+        <button id="reset-btn" class="btn btn-ghost" type="button" hidden>データをリセット</button>
+      </div>
+    </div>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <!-- ファイルごとの読み込み結果（成功/スキップ理由） -->
+    <ul id="load-report" class="load-report"></ul>
+  </section>
+
+  <!-- ===== データ未読み込み時の案内 ===== -->
+  <section id="guide" class="card guide">
+    <h2>データの取得方法</h2>
+    <ol>
+      <li>ブラウザで Spotify のアカウントページを開き、<strong>「プライバシー設定」</strong>（Privacy settings）へ進みます。</li>
+      <li>「データをダウンロード」の項目で <strong>「拡張ストリーミング履歴」</strong>（Extended streaming history）にチェックを入れて申請します。</li>
+      <li>確認メールのリンクを開いて申請を確定します。データの準備には<strong>最大30日ほど</strong>かかります。</li>
+      <li>届いた ZIP を展開し、<code>Streaming_History_Audio_～.json</code> などのファイルを<strong>まとめて</strong>上にドロップします。</li>
+    </ol>
+    <p class="note">
+      ファイルはお使いのブラウザの中だけで読み込まれ、どこにもアップロードされません。
+      ユーザー名・IPアドレス・端末情報などの項目は、読み込み直後に破棄されます。
+    </p>
+  </section>
+
+  <!-- ===== ダッシュボード（読み込み後に表示） ===== -->
+  <section id="dashboard" hidden>
+    <div class="card controls">
+      <label class="control">
+        「1再生」とみなす最低再生時間
+        <span class="control-input">
+          <input id="threshold" type="number" min="0" max="600" step="1" value="30" inputmode="numeric">
+          秒以上
+        </span>
+      </label>
+    </div>
+
+    <div id="summary" class="summary-grid"></div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  Spotilyze は Spotify とは無関係の非公式ツールです。
+</footer>
+
+</body>
+</html>
