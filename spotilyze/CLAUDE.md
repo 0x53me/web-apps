@@ -1,0 +1,33 @@
+# Spotilyze
+
+Spotify の拡張ストリーミング履歴(`Streaming_History_*.json`)をブラウザ内だけで分析・可視化する静的Webアプリ。
+公開: https://0x53me.github.io/web-apps/spotilyze/ (`web-apps` リポジトリの GitHub Pages)
+
+機能一覧・集計ルール・プライバシー方針・公開手順は `README.md` を正とする。ここには作業時のルールだけを書く。
+
+## 構成
+- `index.html`: 画面の骨組み + CSP(`<meta http-equiv="Content-Security-Policy">`)
+- `css/style.css`: ライト/ダーク対応。スマホ基準で、720px〜 は上部固定バー、1024px〜 は左280pxの条件パネル + 右 `.dash-main` の2列。ヘッダーは全幅で sticky(`--header-h: 60px`)
+- `js/main.js`: UI・イベント・状態管理(**状態はここにだけ持つ**)。絞り込みは `state.artist / album / track` の階層、ブラウザの戻る/進むは `history.pushState`(URLには載せない)
+- `js/parser.js`: 読み込み・形式チェック・前処理・個人情報の破棄
+- `js/analyze.js`: 集計。**DOM に触らない純粋な計算**。`aggregate()` 1回のループで全指標を出す
+- `js/charts.js`: 描画(サマリー・ランキング・Chart.js・ヒートマップ)
+- `js/yearly.js`: 「○年のまとめ」カード(期間がちょうど1年 かつ 絞り込みなし のときだけ表示)
+- `js/artwork.js`: ジャケ写取得(Spotify oEmbed)。**唯一の外部通信**
+- `js/share.js`: 共有用まとめ画像(Canvas 1080×1920)
+- `sample/sample.json`: 架空のダミーデータ(曲IDも架空なので oEmbed の CORS エラーがコンソールに出るのは正常)
+
+## 守ること
+- **プライバシー最優先**: 履歴データを外部に送らない。外部通信は artwork.js の「表示中の曲ID」だけ。localStorage/Cookie にも保存しない。絞り込み内容を URL に入れない
+- 通信先や読み込み元を増やすときは CSP と README のプライバシー方針も一緒に直す(増やす前にユーザーに相談)
+- 外部ライブラリは Chart.js 4.4.1(cdnjs + SRI)のみ。追加する場合は先に相談
+- ビルド不要の HTML/CSS/ES Modules。ローカル確認は `npx serve .` などのサーバー経由(ダブルクリックでは動かない)
+- テーマカラーは Spotify の緑 `#1ed760`(緑の上の文字は黒、明るい背景上の緑文字やフォーカスは `--accent-ink: #117a37`)
+- 実データ(`Streaming_History*.json`・`*.zip` など)は `.gitignore` 済み。絶対にコミットしない
+- 機能を変えたら `README.md`(できること・ファイル構成・プライバシー方針)も更新する
+
+## 進め方
+- 返答・コードのコメントは日本語。ユーザーはWeb開発初心者なので、変更内容と確認方法をわかりやすく説明する
+- 仕様があいまいな点は勝手に決めず、おすすめ案を添えて質問する
+- 区切りごとに commit & push(メッセージは `spotilyze: 〜` の形式)
+- 残っているアイデア: IndexedDB での保存(保留中・初期ON/OFFなど未決定)、Web Worker 化、ライトモードのグラフ用に濃い緑
