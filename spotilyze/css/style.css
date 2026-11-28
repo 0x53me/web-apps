@@ -85,15 +85,27 @@ main {
 }
 
 /* ---------- ヘッダー・フッター ---------- */
+/* ヘッダーは全画面幅で上部に固定する。高さは変数にして、下の固定パネルの位置計算にも使う */
+:root { --header-h: 60px; }
 .site-header {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 20px 16px 14px;
+  position: sticky;              /* スクロールしても画面の上に残る */
+  top: 0;
+  z-index: 30;                   /* カードより上、スマホの条件パネル（50）と暗い幕（40）より下 */
+  height: var(--header-h);
+  /* 背景は画面の端から端まで。中身だけ本文と同じ幅（最大1100px）に揃えるため、左右の余白を計算する */
+  padding: 0 max(16px, calc((100% - 1100px) / 2 + 16px));
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 16px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(10px);   /* 後ろを少しぼかして文字を読みやすく */
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
 }
+/* ランキングから絞り込んだときにページ上部へ戻る位置を、固定ヘッダーの高さぶん下げる */
+#dashboard { scroll-margin-top: calc(var(--header-h) + 12px); }
 .logo {
   margin: 0;
   display: flex;
@@ -314,17 +326,7 @@ main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
 
 /* スマホ（720px 未満）：ヘッダー（ロゴ＋ハンバーガー）を上部に固定し、条件バーを「右から出てくるパネル」にする */
 @media (max-width: 719.98px) {
-  .site-header {
-    position: sticky;            /* スクロールしても画面の上に残る */
-    top: 0;
-    z-index: 30;                 /* カードより上、条件パネル（50）と暗い幕（40）より下 */
-    flex-wrap: nowrap;
-    padding: 8px 16px;
-    background: color-mix(in srgb, var(--bg) 88%, transparent);
-    backdrop-filter: blur(10px); /* 後ろを少しぼかして文字を読みやすく */
-    -webkit-backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--border);
-  }
+  .site-header { margin-bottom: 0; }  /* すぐ下にスマホ用のバッジが来るので余白はバッジ側で取る */
   .logo { font-size: 1.3rem; }
   .logo-mark { width: 28px; height: 28px; }
   .site-header .badge-private { display: none; } /* 固定ヘッダーは1行に収める */
@@ -333,8 +335,6 @@ main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
     width: fit-content;
     margin: 12px 16px 12px;
   }
-  /* ランキングから絞り込んだときにページ上部へ戻る位置を、固定ヘッダーの高さぶん下げる */
-  #dashboard { scroll-margin-top: 72px; }
 
   .controls {
     position: fixed;
@@ -705,10 +705,10 @@ button.rank-title {
   .menu-btn, .drawer-backdrop { display: none !important; }
   .drawer-head { display: none; }
 
-  /* スクロールしても期間・しきい値のバーが上に残るようにする */
+  /* スクロールしても期間・しきい値のバーが上に残るようにする（固定ヘッダーのすぐ下） */
   .controls {
     position: sticky;
-    top: 8px;
+    top: calc(var(--header-h) + 8px);
     z-index: 10;
     padding: 10px 20px;
     background: color-mix(in srgb, var(--surface) 88%, transparent);
@@ -721,7 +721,9 @@ button.rank-title {
    広いPC画面（1024px 以上）：画面を左右に分け、左の列に条件パネルを常に表示する
    ============================================================= */
 @media (min-width: 1024px) {
-  main, .site-header { max-width: 1360px; }
+  main { max-width: 1360px; }
+  /* ヘッダーの中身も本文と同じ幅（最大1360px）に揃える */
+  .site-header { padding: 0 max(16px, calc((100% - 1360px) / 2 + 16px)); }
 
   #dashboard {
     grid-template-columns: 280px minmax(0, 1fr); /* 左：条件パネル（幅固定）｜右：分析結果（残り全部） */
@@ -730,9 +732,10 @@ button.rank-title {
   }
 
   .controls {
-    position: sticky;            /* スクロールしても左の列に残る */
-    top: 16px;
-    max-height: calc(100vh - 32px); /* 画面の高さに収め、はみ出す分はパネルの中でスクロール */
+    position: sticky;            /* スクロールしても左の列に残る（固定ヘッダーのすぐ下） */
+    top: calc(var(--header-h) + 16px);
+    /* 画面の高さ（ヘッダーを除く）に収め、はみ出す分はパネルの中でスクロール */
+    max-height: calc(100vh - var(--header-h) - 32px);
     overflow-y: auto;
     padding: 20px;
     background: var(--surface);
