@@ -460,12 +460,15 @@ el.shareBtn.addEventListener('click', async () => {
   el.shareSend.disabled = true;
   el.shareDialog.showModal();
 
-  const blob = await renderShareImage(buildShareData(state.result, state.artist, state.track, state.album));
+  // 年まとめが出ているときは、共有画像も「○年のまとめ」にする
+  const year = yearForSummary();
+  const blob = await renderShareImage(buildShareData(state.result, state.artist, state.track, state.album, year));
   if (job !== shareJob) return; // 途中で作り直しが始まっていたら、この結果は使わない
 
   const d = new Date();
   const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-  shareFile = new File([blob], `spotilyze-${stamp}.png`, { type: 'image/png' });
+  // ファイル名：年まとめは「spotilyze-2024年まとめ.png」、それ以外は作った日付
+  shareFile = new File([blob], year !== null ? `spotilyze-${year}年まとめ.png` : `spotilyze-${stamp}.png`, { type: 'image/png' });
   if (shareUrl) URL.revokeObjectURL(shareUrl); // 前の一時URLはメモリから解放
   shareUrl = URL.createObjectURL(blob);
 
@@ -621,9 +624,8 @@ function render() {
 
   // 年まとめ：期間がちょうど1年（1/1〜12/31）で、絞り込みをしていないときだけ出す
   // 出しているときは、同じ数字が並ぶので、下の4枚のサマリーカードは隠す
-  const year = selectedYear();
-  const showYear = year !== null && res.yearTotals.has(year) &&
-                   state.artist === null && state.album === null && state.track === null;
+  const year = yearForSummary();
+  const showYear = year !== null;
   el.yearCard.hidden = !showYear;
   el.summary.hidden = showYear;
   if (showYear) {
@@ -662,6 +664,14 @@ function selectedYear() {
   if (from === null || to === null) return null;
   const y = Math.floor(from / 10000);
   return from === y * 10000 + 101 && to === y * 10000 + 1231 ? y : null;
+}
+
+/** 年まとめを出す年（1年を選んでいて、絞り込みなし、その年のデータがある）。出さないなら null */
+function yearForSummary() {
+  const year = selectedYear();
+  if (year === null || !state.result?.yearTotals.has(year)) return null;
+  if (state.artist !== null || state.album !== null || state.track !== null) return null;
+  return year;
 }
 
 function drawRanking() {

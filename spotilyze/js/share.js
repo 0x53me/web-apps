@@ -8,6 +8,7 @@
 
 import { topN, splitDate } from './analyze.js';
 import { getArtwork, isArtworkEnabled } from './artwork.js';
+import { delta } from './yearly.js';
 
 const W = 1080, H = 1920;
 const FONT = '"Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif';
@@ -30,48 +31,83 @@ const nf = new Intl.NumberFormat('ja-JP');
  * @param {{id: string, name: string}|null} [track]  曲で絞り込み中ならその曲
  * @param {{name: string, artist: string}|null} [album]  アルバムで絞り込み中ならそのアルバム
  */
-export function buildShareData(result, artist, track = null, album = null) {
+export function buildShareData(result, artist, track = null, album = null, year = null) {
   const s = result.summary;
   // 曜日×時間帯で一番多いマス
   let peak = -1, peakMs = 0;
   result.heatmap.forEach((v, i) => { if (v > peakMs) { peakMs = v; peak = i; } });
 
-  const tracks = topN(result.rankings.tracks, 'plays', 5).map(t => ({
+  const trackRows = (list, n) => topN(list, 'plays', n).map(t => ({
     name: t.name, sub: t.artist, value: t.plays, artId: t.id, round: false,
   }));
-  // 絞り込み中はアーティストが1組しかいないので、代わりにアルバムを載せる
-  const second = artist
-    ? topN(result.rankings.albums, 'plays', 5).map(a => ({ name: a.name, sub: '', value: a.plays, artId: a.trackId, round: false }))
-    : topN(result.rankings.artists, 'plays', 5).map(a => ({ name: a.name, sub: '', value: a.plays, artId: a.trackId, round: true }));
+  const artistRows = (n, withSub) => topN(result.rankings.artists, 'plays', n).map(a => ({
+    name: a.name, sub: withSub && a.topTrack ? '♪ ' + a.topTrack : '', value: a.plays, artId: a.trackId, round: true,
+  }));
+
+  // カードに載せる内容（どの種類のカードでも、この形にそろえる）
+  //   statLine：大きな時間の下の1行 ／ info：その下の「ラベル 値」の並び ／ lists：ランキング（最大3つ）
+  const base = {
+    period: s.firstDate ? `${fmtDate(s.firstDate)} – ${fmtDate(s.lastDate)}` : 'データなし',
+    hours: s.totalMs / 3600000,
+    hoursNote: null,
+    statLine: `${nf.format(s.plays)} 回再生 ・ ${nf.format(s.uniqueTracks)} 曲 ・ ${nf.format(s.uniqueArtists)} アーティスト`,
+    info: peak >= 0 ? [['よく聴くのは', `${DOW[Math.floor(peak / 24)]}曜 ${peak % 24}時台`]] : [],
+  };
+
+  // ---- 年まとめ（期間で1年を選んでいて、絞り込みなし） ----
+  if (year !== null && result.yearTotals.has(year)) {
+    const cur = result.yearTotals.get(year), prev = result.yearTotals.get(year - 1);
+    const ms = (r) => r.music + r.podcast + r.video;
+    const d = delta(ms(cur), prev && ms(prev));
+    const info = [];
+    const { month, day } = result.peaks;
+    // 画像の幅に1行で収まるよう、画面より短い言葉にしている
+    if (month) info.push(['最も聴いた月', `${month.m}月`]);
+    if (day) {
+      const { y, m, d: dd } = splitDate(day.date);
+      info.push(['最も聴いた日', `${m}月${dd}日（${DOW[new Date(y, m - 1, dd).getDay()]}）`]);
+    }
+    // 新しく出会った曲が1曲もない年は、そのリストを省いてトップ5を2つ載せる
+    const lists = result.discoveries.length > 0
+      ? [
+          { label: 'トップアーティスト', items: artistRows(3, true) },
+          { label: 'トップ曲', items: trackRows(result.rankings.tracks, 3) },
+          { label: '新しく出会った曲', items: trackRows(result.discoveries, 3) },
+        ]
+      : [
+          { label: 'トップアーティスト', items: artistRows(5, true) },
+          { label: 'トップ曲', items: trackRows(result.rankings.tracks, 5) },
+        ];
+    return {
+      ...base,
+      title: `${year}年のまとめ`,
+      hoursNote: prev ? { text: d.text, up: d.cls === 'is-up' } : null,
+      statLine: `${nf.format(s.plays)} 回再生 ・ 新しい曲 ${nf.format(cur.newTracks)} 曲 ・ ${nf.format(cur.artists)} アーティスト`,
+      info,
+      lists,
+    };
+  }
+
+  const tracks = { label: 'トップ曲', items: trackRows(result.rankings.tracks, 5) };
 
   // 曲・アルバムで絞り込み中：2つ目のリスト（アーティスト・アルバム）は1件しかないので載せない
   // タイトルはいちばん下の段（曲 › アルバム）の名前
   if (track || album) {
     return {
+      ...base,
       title: track ? (result.trackFocus?.name || track.name || '（不明）') : album.name,
-      period: s.firstDate ? `${fmtDate(s.firstDate)} – ${fmtDate(s.lastDate)}` : 'データなし',
-      hours: s.totalMs / 3600000,
-      plays: s.plays,
-      uniqueTracks: s.uniqueTracks,
-      uniqueArtists: s.uniqueArtists,
-      peak: peak >= 0 ? `${DOW[Math.floor(peak / 24)]}曜 ${peak % 24}時台` : null,
-      tracks,
-      secondLabel: null,
-      second: [],
+      lists: [tracks],
     };
   }
 
+  // 絞り込み中はアーティストが1組しかいないので、代わりにアルバムを載せる
+  const second = artist
+    ? { label: 'トップアルバム', items: topN(result.rankings.albums, 'plays', 5).map(a => ({ name: a.name, sub: '', value: a.plays, artId: a.trackId, round: false })) }
+    : { label: 'トップアーティスト', items: artistRows(5, false) };
   return {
+    ...base,
     title: artist ? artist : 'わたしの再生記録',
-    period: s.firstDate ? `${fmtDate(s.firstDate)} – ${fmtDate(s.lastDate)}` : 'データなし',
-    hours: s.totalMs / 3600000,
-    plays: s.plays,
-    uniqueTracks: s.uniqueTracks,
-    uniqueArtists: s.uniqueArtists,
-    peak: peak >= 0 ? `${DOW[Math.floor(peak / 24)]}曜 ${peak % 24}時台` : null,
-    tracks,
-    secondLabel: artist ? 'トップアルバム' : 'トップアーティスト',
-    second,
+    lists: [second, tracks],
   };
 }
 
@@ -82,7 +118,7 @@ export function buildShareData(result, artist, track = null, album = null) {
 export async function renderShareImage(data) {
   // ジャケ写 ON のときだけ画像を集める（5秒で打ち切り、取れなかった分は頭文字）
   let images = new Map();
-  if (isArtworkEnabled()) images = await loadImages([...data.tracks, ...data.second], 5000);
+  if (isArtworkEnabled()) images = await loadImages(data.lists.flatMap(l => l.items), 5000);
 
   try {
     return await toPng(draw(data, images));
@@ -145,23 +181,20 @@ function draw(d, images) {
   // 総再生時間（いちばん大きく）
   const hours = d.hours >= 10 ? nf.format(Math.round(d.hours)) : d.hours.toFixed(1);
   const bigW = text(g, hours, L, 440, 150, 800, C.accent);
-  text(g, '時間', L + bigW + 16, 440, 48, 700, C.text);
-  text(g, `${nf.format(d.plays)} 回再生 ・ ${nf.format(d.uniqueTracks)} 曲 ・ ${nf.format(d.uniqueArtists)} アーティスト`,
-    L, 505, 32, 500, C.muted);
-  if (d.peak) {
-    const w = text(g, 'よく聴くのは', L, 556, 32, 500, C.muted);
-    text(g, d.peak, L + w + 12, 556, 32, 700, C.text);
+  const unitW = text(g, '時間', L + bigW + 16, 440, 48, 700, C.text);
+  // 年まとめのときは「前年比 +12%」を時間の横に添える
+  if (d.hoursNote) text(g, d.hoursNote.text, L + bigW + 16 + unitW + 24, 440, 32, 700, d.hoursNote.up ? C.accent : C.muted);
+  text(g, fit(g, d.statLine, R - L, 32, 500), L, 505, 32, 500, C.muted);
+  // 「ラベル 値」を横に並べる（例：「いちばん聴いた月 10月　いちばん聴いた日 1月4日（木）」）
+  let x = L;
+  for (const [label, value] of d.info) {
+    x += text(g, label, x, 556, 32, 500, C.muted) + 12;
+    x += text(g, value, x, 556, 32, 700, C.text) + 40;
   }
 
-  // ランキング2つ
-  // 上：トップアーティスト（アーティスト絞り込み中はトップアルバム）、下：トップ曲。
-  // 曲・アルバムで絞り込み中は上のリストが無いので、トップ曲を上の位置に描く
-  if (d.secondLabel) {
-    drawList(g, d.secondLabel, d.second, 640, images, L, R);
-    drawList(g, 'トップ曲', d.tracks, 1250, images, L, R);
-  } else {
-    drawList(g, 'トップ曲', d.tracks, 640, images, L, R);
-  }
+  // ランキング（1〜3つ）。リストが3つのときは各3件、それ以外は各5件
+  const STRIDE = { 1: 0, 2: 610, 3: 420 }[d.lists.length];
+  d.lists.forEach((l, i) => drawList(g, l.label, l.items, 640 + i * STRIDE, images, L, R));
 
   // フッター
   g.textAlign = 'center';

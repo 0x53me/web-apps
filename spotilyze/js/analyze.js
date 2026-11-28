@@ -213,7 +213,11 @@ export function aggregate(records, opts) {
     const b = bestTrack.get(t.artist);
     if (!b || t.plays > b.plays || (t.plays === b.plays && t.ms > b.ms)) bestTrack.set(t.artist, t);
   }
-  for (const a of artistMap.values()) a.trackId = bestTrack.get(a.name)?.id ?? null;
+  for (const a of artistMap.values()) {
+    const b = bestTrack.get(a.name);
+    a.trackId = b?.id ?? null;
+    a.topTrack = b?.name ?? null; // 年まとめで「いちばん聴いた曲」として名前の下に出す
+  }
 
   // 絞り込み中のアーティストの「全体の中での位置づけ」
   let artistFocus = null;

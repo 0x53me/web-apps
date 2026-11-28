@@ -101,7 +101,7 @@ export function renderYearCard(cardEl, res, year, bounds, art) {
     h3.textContent = title;
     const ol = document.createElement('ol');
     ol.className = 'ranking ranking-compact';
-    renderRanking(ol, data, { type, metric: 'plays', count: 5, art, emptyText });
+    renderRanking(ol, data, { type, metric: 'plays', count: 5, art, emptyText, compact: true });
     box.append(h3, ol);
     lists.append(box);
   }
@@ -114,7 +114,7 @@ export function renderYearCard(cardEl, res, year, bounds, art) {
  * 前年比の表示（例：「前年比 +12%」）
  * @returns {{text: string, cls: string}}  cls は色分け用のクラス名
  */
-function delta(cur, prev) {
+export function delta(cur, prev) {
   if (!prev) return { text: '前年のデータなし', cls: '' };
   const pct = Math.round((cur - prev) / prev * 100);
   if (pct === 0) return { text: '前年比 ±0%', cls: '' };

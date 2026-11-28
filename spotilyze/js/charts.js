@@ -129,6 +129,8 @@ export function renderRanking(listEl, rankings, view) {
     sub.className = 'rank-sub';
     if (view.type === 'tracks') sub.textContent = [item.artist, item.album].filter(Boolean).join(' · ');
     if (view.type === 'albums') sub.textContent = item.artist || '';
+    // 年まとめ（compact）では、アーティストにも2行目（いちばん聴いた曲）を付けて、曲のリストと行の高さを揃える
+    if (view.type === 'artists' && view.compact && item.topTrack) sub.textContent = '♪ ' + item.topTrack;
     if (view.type === 'shows') sub.textContent = `${fmtInt(item.episodes)} エピソード` + (item.video ? ' · 動画あり' : '');
 
     // 値の大きさを表すバー（幅は JS から style.width で指定）
