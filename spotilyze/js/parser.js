@@ -17,13 +17,18 @@ const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
  * @param {File[]} files       選択・ドロップされたファイル
  * @param {Set<string>} seenNames  読み込み済みファイル名（同じファイルの二重読み込み防止）
  * @param {Set<string>} seenKeys   読み込み済みレコードのキー（重複レコードの除外用）
+ * @param {(i: number, n: number, name: string) => Promise<void>} [onProgress]
+ *        1ファイル読むごとに呼ばれる。画面に「3/5 読み込み中」と出すために使う
  * @returns {Promise<{records: object[], reports: object[]}>}
  */
-export async function parseFiles(files, seenNames, seenKeys) {
+export async function parseFiles(files, seenNames, seenKeys, onProgress) {
   const records = [];
   const reports = []; // ファイルごとの結果（画面表示用）
 
-  for (const file of files) {
+  for (const [i, file] of files.entries()) {
+    // JSON.parse の最中は画面が止まるので、その前に表示を更新する時間をもらう
+    if (onProgress) await onProgress(i + 1, files.length, file.name);
+
     const report = { name: file.name, ok: false, message: '', added: 0, invalid: 0, duplicate: 0, other: 0 };
     reports.push(report);
 

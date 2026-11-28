@@ -9,8 +9,22 @@ import { parseFiles } from './parser.js';
 import { aggregate, dateBounds, dateToInput, inputToDate } from './analyze.js';
 import {
   renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap,
-  renderBehaviorStats, renderHBar, foldOther, destroyCharts, fmtInt, fmtHoursMin,
+  renderBehaviorStats, renderHBar, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
 } from './charts.js';
+
+// Chart.js 全体の見た目をページの色に合わせる
+applyChartTheme();
+
+// OS のダーク/ライト設定が途中で切り替わったら、グラフを新しい色で作り直す
+// （ヒートマップやカードは CSS 変数で色を決めているので、自動で切り替わる）
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  applyChartTheme();
+  destroyCharts();
+  if (state.result) render();
+});
+
+/** 次の描画が終わるまで待つ（重い処理の前に「読み込み中」を画面に出すため） */
+const nextPaint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 // ---------- アプリの状態 ----------
 const state = {
@@ -109,6 +123,7 @@ el.resetBtn.addEventListener('click', () => {
 // ---------- 読み込み処理の本体 ----------
 
 async function handleFiles(files) {
+  if (el.fileInput.disabled) return; // 読み込み中に追加でドロップされたら無視
   const jsonFiles = files.filter(f => f.name.toLowerCase().endsWith('.json'));
   const ignored = files.length - jsonFiles.length;
   if (jsonFiles.length === 0) {
@@ -116,8 +131,13 @@ async function handleFiles(files) {
     return;
   }
 
-  setStatus(`${jsonFiles.length} 個のファイルを読み込み中…`);
-  const { records, reports } = await parseFiles(jsonFiles, state.seenNames, state.seenKeys);
+  setBusy(true);
+  const { records, reports } = await parseFiles(jsonFiles, state.seenNames, state.seenKeys,
+    async (i, n, name) => {
+      setStatus(`読み込み中… (${i}/${n}) ${name}`);
+      await nextPaint();
+    });
+  setBusy(false);
 
   // 既存データに追加（何回かに分けてドロップしても1つのデータセットになる）
   // ※ push(...records) は数十万件だとエラーになることがあるので、ループで追加する
@@ -244,13 +264,18 @@ setupSegmented(el.timelineUnit, (v) => { state.timelineUnit = v; drawTimeline();
 
 // ---------- 集計して描画 ----------
 
-/** 現在の state で集計し直して、画面を全部更新する（データ・しきい値が変わったときだけ） */
+/** 現在の state で集計し直して、画面を全部更新する（データ・期間・しきい値が変わったときだけ） */
 function update() {
   state.result = aggregate(state.records, {
     thresholdMs: state.thresholdSec * 1000,
     from: state.range.from,
     to: state.range.to,
   });
+  render();
+}
+
+/** 集計結果（state.result）を画面に描く。集計はしないので、色の切り替え時などにも使える */
+function render() {
   const res = state.result;
   renderSummary(el.summary, res.summary, state.thresholdSec);
   drawRanking();
@@ -297,4 +322,12 @@ function showDashboard(show) {
 
 function setStatus(text) {
   el.status.textContent = text;
+}
+
+/** 読み込み中はボタンを押せなくして、くるくる（スピナー）を出す */
+function setBusy(busy) {
+  el.status.classList.toggle('is-busy', busy);
+  for (const b of [el.sampleBtn, el.resetBtn]) b.disabled = busy;
+  el.fileInput.disabled = busy;
+  el.dropzone.setAttribute('aria-busy', String(busy));
 }

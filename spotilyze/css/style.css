@@ -1,21 +1,30 @@
 /* =============================================================
    style.css
-   色は :root の「変数（カスタムプロパティ）」にまとめておき、
-   ダークモードではその値だけを差し替える。
-   （段階5でデザインを本格的に調整する。今は最低限の見た目）
+   -------------------------------------------------------------
+   色・角丸・影などは :root の「変数（カスタムプロパティ）」にまとめ、
+   ダークモードではその値だけを差し替える。部品のCSSは変数を参照するだけ。
+   スマホを基本に書き、画面が広いときだけ @media (min-width: …) で調整する。
    ============================================================= */
 
+/* ---------- 色などの変数（ライト） ---------- */
 :root {
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --text: #1a1d23;
+  color-scheme: light;
+  --bg: #f4f5f7;            /* ページの背景 */
+  --surface: #ffffff;       /* カードの背景 */
+  --surface-2: #f4f5f7;     /* カードの中の一段沈んだ部分 */
+  --text: #16181d;
   --muted: #5d6573;
-  --border: #e1e4ea;
-  --accent: #14a36b;        /* アクセント色（緑系） */
+  --border: #e3e6ec;
+  --accent: #14a36b;        /* アクセント色（ボタンなど） */
+  --accent-strong: #0e8a59;
   --accent-text: #ffffff;
-  --ok: #14a36b;
-  --ng: #d64545;
-  --radius: 12px;
+  --ok: #0e8a59;
+  --ng: #d03b3b;
+  --tooltip-bg: #16181d;
+  --tooltip-text: #ffffff;
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 2px 8px rgb(16 24 40 / 0.05);
+  --radius: 14px;
+
   /* グラフの色（種別ごと）。JS（charts.js）からもこの値を読む。
      色覚の違いがあっても見分けやすいよう検証済みの組み合わせ（青・オレンジ・水色） */
   --chart-1: #2a78d6;  /* 楽曲 */
@@ -24,17 +33,24 @@
   --heat: #2a78d6;     /* ヒートマップの「多い」側の色（1色の濃淡で量を表す） */
 }
 
+/* ---------- 色などの変数（ダーク）：OS の設定がダークのとき ---------- */
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1115;
-    --surface: #181b21;
-    --text: #e9ecf1;
+    color-scheme: dark;
+    --bg: #0e1013;
+    --surface: #171a1f;
+    --surface-2: #1f232a;
+    --text: #eceef2;
     --muted: #9aa3b2;
     --border: #2a2f38;
     --accent: #2fd48a;
-    --accent-text: #0b1a12;
+    --accent-strong: #5ae0a3;
+    --accent-text: #08170f;
     --ok: #2fd48a;
-    --ng: #ff6b6b;
+    --ng: #ff7070;
+    --tooltip-bg: #eceef2;
+    --tooltip-text: #16181d;
+    --shadow: none;
     --chart-1: #3987e5;
     --chart-2: #d95926;
     --chart-3: #199e70;
@@ -42,6 +58,7 @@
   }
 }
 
+/* ---------- 基本 ---------- */
 * { box-sizing: border-box; }
 
 /* hidden 属性を付けた要素は、display を指定したクラスより優先して必ず隠す */
@@ -53,7 +70,11 @@ body {
   color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
   line-height: 1.6;
+  -webkit-text-size-adjust: 100%; /* iPhone を横向きにしたとき文字が勝手に大きくならないように */
 }
+
+/* キーボード操作のときだけ、今どこを選んでいるか分かる枠を出す */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 main {
   max-width: 1100px;
@@ -67,16 +88,27 @@ main {
 .site-header {
   max-width: 1100px;
   margin: 0 auto;
-  padding: 20px 16px 12px;
+  padding: 20px 16px 14px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
 }
-.logo { margin: 0; font-size: 1.6rem; letter-spacing: 0.02em; }
+.logo {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.5rem;
+  letter-spacing: 0.01em;
+}
+.logo-mark { width: 30px; height: 30px; flex: none; }
+.logo-mark rect:first-child { fill: var(--accent); }
+.logo-mark rect:not(:first-child) { fill: var(--accent-text); }
 .badge-private {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--muted);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 2px 10px;
@@ -94,99 +126,151 @@ main {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 16px;
+  box-shadow: var(--shadow);
 }
-h2 { margin: 0 0 8px; font-size: 1.15rem; }
+h2 { margin: 0 0 8px; font-size: 1.1rem; }
 
 .btn {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;           /* 指で押しやすい高さ */
   font: inherit;
-  font-size: 0.95rem;
-  padding: 8px 16px;
+  font-size: 0.92rem;
+  padding: 6px 18px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
 }
 .btn:hover { border-color: var(--accent); }
+.btn:disabled, label.btn:has(input:disabled) { opacity: 0.5; cursor: progress; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+.btn-primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
 .btn-ghost { background: transparent; color: var(--muted); }
 
 /* ---------- アップロード ---------- */
 .dropzone {
   border: 2px dashed var(--border);
-  border-radius: var(--radius);
-  padding: 32px 16px;
+  border-radius: 12px;
+  padding: 28px 16px;
   text-align: center;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.15s, background 0.15s, padding 0.2s;
 }
-.dropzone.is-dragover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.dropzone-title { margin: 0; font-weight: 600; }
-.dropzone-sub { margin: 4px 0 12px; color: var(--muted); font-size: 0.9rem; }
+.dropzone.is-dragover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.dropzone-icon {
+  width: 36px; height: 36px;
+  fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  margin-bottom: 4px;
+}
+.dropzone-title { margin: 0; font-weight: 600; word-break: keep-all; } /* 単語の途中で改行しない */
+.dropzone-sub { margin: 2px 0 12px; color: var(--muted); font-size: 0.88rem; }
 .upload-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
 /* 読み込み後はドロップエリアを小さくする */
-.dropzone.is-compact { padding: 12px; }
-.dropzone.is-compact .dropzone-title { font-size: 0.9rem; font-weight: 400; color: var(--muted); }
+.dropzone.is-compact { padding: 10px 12px; }
+.dropzone.is-compact .dropzone-icon,
 .dropzone.is-compact .dropzone-sub { display: none; }
-.dropzone.is-compact .upload-buttons { margin-top: 8px; }
+.dropzone.is-compact .dropzone-title { font-size: 0.85rem; font-weight: 400; color: var(--muted); }
+.dropzone.is-compact .upload-buttons { margin-top: 6px; }
 
-.status { margin: 12px 0 0; font-size: 0.9rem; color: var(--muted); }
+.status { margin: 12px 0 0; font-size: 0.88rem; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 .status:empty { display: none; }
+/* 読み込み中のくるくる */
+.status.is-busy::before {
+  content: "";
+  width: 14px; height: 14px; flex: none;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 
-.load-report { list-style: none; margin: 8px 0 0; padding: 0; font-size: 0.85rem; }
+.load-report { list-style: none; margin: 8px 0 0; padding: 0; font-size: 0.83rem; }
 .load-report:empty { display: none; }
-.load-report li { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 4px 0; border-top: 1px solid var(--border); }
+.load-report li { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 5px 0; border-top: 1px solid var(--border); }
 .load-report .file-name { font-weight: 600; word-break: break-all; }
 .load-report .ok .file-name { color: var(--ok); }
 .load-report .ng .file-name { color: var(--ng); }
 .load-report .file-detail { color: var(--muted); }
 
-/* ---------- 案内 ---------- */
+/* ---------- 未読み込み時の案内 ---------- */
+.guide { display: grid; gap: 16px; }
+.intro { padding: 4px 2px; }
+.intro-lead { margin: 0 0 12px; font-size: 1.05rem; font-weight: 600; }
+.features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.features li {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.features strong { display: block; color: var(--text); font-size: 0.92rem; }
 .guide ol { padding-left: 1.4em; margin: 0 0 12px; }
 .guide li { margin-bottom: 4px; }
-.guide code { font-size: 0.85em; background: var(--bg); padding: 1px 4px; border-radius: 4px; word-break: break-all; }
-.note { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.guide code { font-size: 0.85em; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; word-break: break-all; }
+.note { margin: 0; font-size: 0.83rem; color: var(--muted); }
+.sp-only { display: inline; }
 
 /* ---------- ダッシュボード ---------- */
 #dashboard { display: grid; gap: 16px; }
 /* Grid の子要素は「中身の幅より縮まない」のが初期設定。
    それだとヒートマップ等の広い中身にカードごと押し広げられ、スマホで横にはみ出すので、縮めるのを許可する */
 main > *, #dashboard > *, .two-col > * { min-width: 0; }
-#dashboard[hidden] { display: none; }
 
-.controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
-.control { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.9rem; }
-.control-input { display: inline-flex; align-items: center; gap: 6px; }
-.control select, .control input[type="date"] {
+/* 期間・しきい値のバー */
+.controls { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; padding: 12px 16px; }
+.control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 0.88rem; }
+.control-input { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.control select, .control input {
   font: inherit;
   font-size: 0.9rem;
+  min-height: 36px;
   padding: 4px 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--bg);
+  background: var(--surface-2);
   color: var(--text);
 }
-.control input[type="number"] {
-  width: 5em;
-  font: inherit;
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--text);
-}
+.control input[type="number"] { width: 5em; }
 
-/* サマリーカード：画面幅に応じて列数が自動で変わる */
+/* サマリー：データ期間の1行 ＋ 4枚のカード（スマホ2列・PC4列） */
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(2, 1fr);
   gap: 12px;
 }
-.stat-wide { grid-column: 1 / -1; }
-.stat-label { margin: 0; font-size: 0.8rem; font-weight: 500; color: var(--muted); }
-.stat-value { margin: 4px 0; font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
-.stat-sub { margin: 0; font-size: 0.8rem; color: var(--muted); }
+.period-line {
+  grid-column: 1 / -1;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 0 2px;
+}
+.period-label { font-size: 0.8rem; color: var(--muted); }
+.period-line strong { font-size: 1.05rem; }
+.period-sub { font-size: 0.8rem; color: var(--muted); }
+.stat { padding: 14px 16px; }
+.stat-label { margin: 0; font-size: 0.78rem; font-weight: 500; color: var(--muted); }
+.stat-value { margin: 2px 0 4px; font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
+.stat-sub { margin: 0; font-size: 0.76rem; color: var(--muted); }
 
 /* ---------- セクション見出し＋操作ボタン ---------- */
 .section-head {
@@ -198,6 +282,7 @@ main > *, #dashboard > *, .two-col > * { min-width: 0; }
   margin-bottom: 12px;
 }
 .section-head h2 { margin: 0; }
+.section-note { margin: 0; font-size: 0.78rem; color: var(--muted); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* 切り替えボタン群（押されている＝aria-pressed="true" のボタンを強調） */
@@ -206,11 +291,12 @@ main > *, #dashboard > *, .two-col > * { min-width: 0; }
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 2px;
-  background: var(--bg);
+  background: var(--surface-2);
 }
 .segmented button {
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
+  min-height: 32px;
   border: 0;
   background: transparent;
   color: var(--muted);
@@ -219,15 +305,17 @@ main > *, #dashboard > *, .two-col > * { min-width: 0; }
   cursor: pointer;
   white-space: nowrap;
 }
+.segmented button:hover { color: var(--text); }
 .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); font-weight: 600; }
 
-.select-label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+.select-label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; color: var(--muted); }
 .select-label select {
   font: inherit;
+  min-height: 34px;
   padding: 4px 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--bg);
+  background: var(--surface-2);
   color: var(--text);
 }
 
@@ -235,34 +323,34 @@ main > *, #dashboard > *, .two-col > * { min-width: 0; }
 .ranking { list-style: none; margin: 0; padding: 0; }
 .rank-item {
   display: grid;
-  grid-template-columns: 2.2em 1fr auto; /* 順位 | 曲名など | 値 */
+  grid-template-columns: 2em 1fr auto; /* 順位 | 曲名など | 値 */
   align-items: center;
-  gap: 8px;
-  padding: 8px 0;
+  gap: 10px;
+  padding: 9px 0;
   border-top: 1px solid var(--border);
 }
 .rank-item:first-child { border-top: 0; }
 .rank-no { text-align: right; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
-.rank-body { min-width: 0; display: grid; gap: 2px; } /* min-width:0 で長い曲名を省略表示できる */
+.rank-item:nth-child(-n+3) .rank-no { color: var(--accent); } /* 1〜3位は色を変える */
+.rank-body { min-width: 0; display: grid; gap: 2px; } /* min-width:0 で長い曲名を「…」で省略できる */
 .rank-title, .rank-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-title { font-weight: 600; color: var(--text); text-decoration: none; }
 a.rank-title:hover { color: var(--accent); text-decoration: underline; }
-.rank-sub { font-size: 0.8rem; color: var(--muted); }
+.rank-sub { font-size: 0.78rem; color: var(--muted); }
 .rank-sub:empty { display: none; }
-.rank-bar { height: 4px; border-radius: 2px; background: var(--accent); opacity: 0.7; }
-.rank-value { text-align: right; display: grid; font-variant-numeric: tabular-nums; }
-.rank-value strong { font-size: 0.95rem; }
-.rank-value small { font-size: 0.75rem; color: var(--muted); }
+.rank-bar { height: 4px; border-radius: 2px; background: var(--accent); opacity: 0.55; margin-top: 2px; }
+.rank-value { text-align: right; display: grid; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rank-value strong { font-size: 0.93rem; }
+.rank-value small { font-size: 0.73rem; color: var(--muted); }
 .ranking .empty { color: var(--muted); padding: 8px 0; }
 
 /* ---------- グラフ ---------- */
-.chart-box { position: relative; height: 320px; }
+.chart-box { position: relative; height: 260px; }
 
-.section-note { margin: 0; font-size: 0.8rem; color: var(--muted); }
 .headline { margin: 0 0 12px; font-weight: 600; }
-.sub-head { margin: 0 0 8px; font-size: 0.9rem; font-weight: 600; }
+.sub-head { margin: 0 0 8px; font-size: 0.88rem; font-weight: 600; }
 
-/* 2列並び（スマホでは1列に落ちる） */
+/* 2列並び（狭い画面では自動で1列に落ちる） */
 .two-col {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -271,47 +359,80 @@ a.rank-title:hover { color: var(--accent); text-decoration: underline; }
 }
 
 /* 行動のスタット（カードの中にあるので、枠なしで背景色だけ） */
-.behavior-stats { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
-.stat-inner { background: var(--bg); border-radius: 10px; padding: 12px 16px; }
+.behavior-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.stat-inner { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; }
 
 /* ---------- ヒートマップ ---------- */
 /* 狭い画面では、ページ全体ではなくヒートマップの中だけ横スクロールさせる */
-.heatmap-scroll { overflow-x: auto; }
+.heatmap-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
 .heatmap {
   display: grid;
-  grid-template-columns: 2em repeat(24, minmax(14px, 1fr)); /* 曜日ラベル ＋ 24時間 */
+  grid-template-columns: 1.6em repeat(24, minmax(13px, 1fr)); /* 曜日ラベル ＋ 24時間 */
   gap: 2px;
-  min-width: 380px;
+  min-width: 360px;
 }
 .heat-hour, .heat-dow, .heat-corner {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.heat-hour { text-align: left; }
 .heat-dow { display: flex; align-items: center; }
 .heat-cell {
   aspect-ratio: 1;           /* 正方形にする */
   border-radius: 3px;
   /* --v（0〜1）が大きいほど --heat の色が濃くなる。0 のときは背景に近い薄い色 */
-  background: color-mix(in srgb, var(--heat) calc(var(--v, 0) * 100%), var(--bg));
-  outline: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-  outline-offset: -1px;
+  background: color-mix(in srgb, var(--heat) calc(var(--v, 0) * 100%), var(--surface-2));
 }
-.heat-cell:hover { outline: 2px solid var(--text); }
+.heat-cell:hover { outline: 2px solid var(--text); outline-offset: -1px; }
 .heat-legend {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 8px;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--muted);
 }
 .heat-legend-bar {
   width: 120px;
   height: 10px;
   border-radius: 5px;
-  background: linear-gradient(to right, var(--bg), var(--heat));
-  border: 1px solid var(--border);
+  background: linear-gradient(to right, var(--surface-2), var(--heat));
+}
+
+/* =============================================================
+   画面が広いとき（タブレット・PC）の調整
+   ============================================================= */
+@media (min-width: 720px) {
+  .summary-grid { grid-template-columns: repeat(4, 1fr); }
+  .stat-value { font-size: 1.7rem; }
+  .features { grid-template-columns: repeat(4, 1fr); }
+  .sp-only { display: none; }
+  .card { padding: 20px; }
+  .chart-box { height: 320px; }
+  .dropzone { padding: 36px 16px; }
+
+  /* スクロールしても期間・しきい値のバーが上に残るようにする（スマホでは画面が狭いのでしない） */
+  .controls {
+    position: sticky;
+    top: 8px;
+    z-index: 10;
+    padding: 10px 20px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(8px);           /* 後ろを少しぼかす */
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+
+/* とても狭いスマホ（幅360px以下など） */
+@media (max-width: 380px) {
+  .stat-value { font-size: 1.3rem; }
+  .segmented button { padding: 4px 10px; }
+  .rank-item { gap: 8px; }
+}
+
+/* 「視差効果を減らす」設定の人にはアニメーションを止める */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+  .status.is-busy::before { animation-duration: 2s; }
 }

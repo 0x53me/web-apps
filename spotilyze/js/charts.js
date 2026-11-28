@@ -53,13 +53,16 @@ export function renderSummary(container, s, thresholdSec) {
       sub: `約 ${nf1.format(s.totalMs / 86400000)} 日分` + (breakdown ? `<br>${breakdown}` : '') },
     { label: '総再生回数', value: fmtInt(s.plays) + ' 回', sub: `${thresholdSec} 秒以上の再生` },
     { label: 'ユニーク曲数', value: fmtInt(s.uniqueTracks) + ' 曲', sub: '1回以上「再生」した曲' },
-    { label: 'ユニークアーティスト数', value: fmtInt(s.uniqueArtists) + ' 組', sub: '楽曲のアーティスト' },
-    { label: 'データ期間', value: period, sub: periodSub, wide: true },
+    { label: 'アーティスト数', value: fmtInt(s.uniqueArtists) + ' 組', sub: '楽曲のアーティスト' },
   ];
 
   // 文字列を組み立ててまとめて入れる（ユーザー由来の文字列は含まないので innerHTML で安全）
-  container.innerHTML = cards.map(c => `
-    <article class="card stat${c.wide ? ' stat-wide' : ''}">
+  // データ期間はカードにせず、カードの上に1行で出す（4枚のカードがきれいに並ぶように）
+  container.innerHTML =
+    `<p class="period-line"><span class="period-label">データ期間</span>
+       <strong>${period}</strong> <span class="period-sub">${periodSub}</span></p>` +
+    cards.map(c => `
+    <article class="card stat">
       <h3 class="stat-label">${c.label}</h3>
       <p class="stat-value">${c.value}</p>
       <p class="stat-sub">${c.sub}</p>
@@ -158,6 +161,28 @@ function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
+// 「視差効果を減らす」設定の人には、グラフのアニメーションを止める
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ANIMATION = reduceMotion ? false : { duration: 300 };
+
+/**
+ * 全グラフ共通の見た目（文字・ツールチップ）を、今の CSS の色に合わせて設定する。
+ * ダークモードに切り替わったときも、これを呼んでからグラフを作り直す。
+ */
+export function applyChartTheme() {
+  if (typeof Chart === 'undefined') return;
+  const d = Chart.defaults;
+  d.font.family = getComputedStyle(document.body).fontFamily; // ページと同じフォント
+  d.color = cssVar('--muted');
+  d.plugins.tooltip.backgroundColor = cssVar('--tooltip-bg');
+  d.plugins.tooltip.titleColor = cssVar('--tooltip-text');
+  d.plugins.tooltip.bodyColor = cssVar('--tooltip-text');
+  d.plugins.tooltip.footerColor = cssVar('--tooltip-text');
+  d.plugins.tooltip.padding = 10;
+  d.plugins.tooltip.cornerRadius = 8;
+  d.plugins.tooltip.boxPadding = 4;
+}
+
 /**
  * 月別 or 年別の再生時間を、種別ごとの積み上げ棒グラフで描く
  * @param {HTMLCanvasElement} canvas
@@ -196,7 +221,7 @@ export function renderTimeline(canvas, rows) {
     options: {
       responsive: true,
       maintainAspectRatio: false, // 高さは CSS の .chart-box に従う
-      animation: { duration: 300 },
+      animation: ANIMATION,
       interaction: { mode: 'index', intersect: false }, // 棒の近くに触れるだけでツールチップ表示
       scales: {
         x: { stacked: true, ticks: { color: text, maxRotation: 0, autoSkip: true }, grid: { display: false } },
@@ -250,7 +275,7 @@ export function renderHBar(key, canvas, items, format) {
       indexAxis: 'y',              // 横向きの棒グラフにする
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 300 },
+      animation: ANIMATION,
       scales: {
         x: { ticks: { color: text, maxTicksLimit: 5 }, grid: { color: grid }, beginAtZero: true },
         y: { ticks: { color: cssVar('--text') }, grid: { display: false } },
