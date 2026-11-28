@@ -95,6 +95,8 @@ const el = {
   rankingSection: $('ranking-section'),
   toc: $('toc'),
   tocRanking: $('toc-ranking'),
+  tocBump: $('toc-bump'),
+  tocForgotten: $('toc-forgotten'),
   controls: $('controls'),
   menuBtn: $('menu-btn'),
   menuDot: $('menu-dot'),
@@ -727,6 +729,7 @@ function render() {
 
   // 最近聴かなくなった曲：曲で絞り込み中は1曲しかないので隠す
   el.forgottenSection.hidden = state.track !== null;
+  el.tocForgotten.hidden = el.forgottenSection.hidden; // 目次のリンクも一緒に隠す
   if (!el.forgottenSection.hidden) {
     renderForgotten(el.forgotten, el.forgottenNote, res.forgotten, isArtworkEnabled());
     hydrateArtwork(el.forgotten);
@@ -744,6 +747,7 @@ function render() {
   // 順位の移り変わり：絞り込みなし、かつ2年以上にまたがるときだけ
   const ay = res.artistYears;
   el.bumpSection.hidden = !ay || ay.years.length < 2 || ay.series.length === 0;
+  el.tocBump.hidden = el.bumpSection.hidden;
   if (!el.bumpSection.hidden) {
     el.bumpNote.textContent = `この期間の再生回数トップ${ay.series.length}組の、年ごとの順位（${ay.maxRank}位より下は「圏外」）`;
     renderBump(el.bumpChart, ay);

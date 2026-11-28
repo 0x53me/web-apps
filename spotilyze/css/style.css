@@ -226,8 +226,8 @@ h2 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 600; letter-spacing: -0.0
 .dropzone.is-compact .upload-buttons { margin-top: 6px; }
 
 /* ---------- 目次（ファイル選択の下） ---------- */
-/* 線画アイコン＋文字の控えめなボタンを横に並べる。狭い画面では3等分 */
-.toc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+/* 線画アイコン＋文字の控えめなボタンを横に並べる。狭い画面では2列（6個 → 3段） */
+.toc { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; }
 .toc[hidden] { display: none; }
 .toc-link {
   display: inline-flex;
