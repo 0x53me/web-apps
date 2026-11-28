@@ -44,13 +44,15 @@
     Spotilyze
   </h1>
   <span class="badge-private">🔒 履歴ファイルはアップロードされません</span>
-  <!-- スマホだけ：右上のハンバーガーメニュー。押すと条件変更のパネルが右から出てくる（PCでは非表示） -->
+  <!-- スマホだけ：ヘッダー右端のハンバーガーメニュー（ヘッダーごと上部に固定）。押すと条件変更のパネルが右から出てくる（PCでは非表示） -->
   <button id="menu-btn" type="button" class="menu-btn" aria-label="条件を変更"
           aria-expanded="false" aria-controls="controls" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     <span id="menu-dot" class="menu-dot" hidden></span>
   </button>
 </header>
+<!-- スマホだけ：固定ヘッダーを1行に収めるため、バッジはヘッダーの下に出す（PCではヘッダー内のバッジを使う） -->
+<p class="badge-private badge-sp">🔒 履歴ファイルはアップロードされません</p>
 <!-- パネルの後ろの暗い幕 -->
 <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
 

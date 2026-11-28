@@ -249,24 +249,23 @@ main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
 
 /* ---------- スマホ用：ハンバーガーメニュー ＋ 右から出てくる条件パネル ---------- */
 
-/* 右上のハンバーガーボタン（スクロールしても右上に残る）。PCでは下の @media で隠す */
+/* ヘッダー右端のハンバーガーボタン（ヘッダーごと上部に固定される）。PCでは下の @media で隠す */
 .menu-btn {
-  position: fixed;
-  top: 12px;
-  right: 12px;
-  z-index: 30;
-  width: 44px; height: 44px;   /* 指で押しやすい大きさ */
+  position: relative;          /* 右上の小さな丸（.menu-dot）の位置の基準にする */
+  margin-left: auto;           /* ヘッダーの右端に寄せる */
+  width: 42px; height: 42px;   /* 指で押しやすい大きさ */
+  flex: none;
   display: grid;
   place-items: center;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: var(--shadow);
+  background: var(--surface);
   color: var(--text);
   cursor: pointer;
 }
+
+/* スマホ用のバッジ（ヘッダーの下に出す）。PCでは使わない */
+.badge-sp { display: none; }
 .menu-btn svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 /* 絞り込み中など、初期状態から条件を変えているときに出す小さな丸 */
 .menu-dot {
@@ -313,8 +312,30 @@ main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
   background: rgb(0 0 0 / 0.4);
 }
 
-/* スマホ（720px 未満）：条件バーを「右から出てくるパネル」にする */
+/* スマホ（720px 未満）：ヘッダー（ロゴ＋ハンバーガー）を上部に固定し、条件バーを「右から出てくるパネル」にする */
 @media (max-width: 719.98px) {
+  .site-header {
+    position: sticky;            /* スクロールしても画面の上に残る */
+    top: 0;
+    z-index: 30;                 /* カードより上、条件パネル（50）と暗い幕（40）より下 */
+    flex-wrap: nowrap;
+    padding: 8px 16px;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px); /* 後ろを少しぼかして文字を読みやすく */
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .logo { font-size: 1.3rem; }
+  .logo-mark { width: 28px; height: 28px; }
+  .site-header .badge-private { display: none; } /* 固定ヘッダーは1行に収める */
+  .badge-sp {
+    display: block;
+    width: fit-content;
+    margin: 12px 16px 12px;
+  }
+  /* ランキングから絞り込んだときにページ上部へ戻る位置を、固定ヘッダーの高さぶん下げる */
+  #dashboard { scroll-margin-top: 72px; }
+
   .controls {
     position: fixed;
     top: 0;
