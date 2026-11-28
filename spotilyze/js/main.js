@@ -266,6 +266,12 @@ el.periodYear.addEventListener('change', () => {
   else if (v !== 'custom') state.range = { from: Number(v) * 10000 + 101, to: Number(v) * 10000 + 1231 };
   syncPeriodInputs();
   update();
+  // 年を選んで「○年のまとめ」が出たら、そこまでスクロールする
+  // （アーティストなどで絞り込み中はまとめが出ないので、何もしない）
+  if (!el.yearCard.hidden) {
+    closeDrawer(); // スマホでは条件パネルを閉じて、まとめが見えるようにする
+    scrollToSection(el.yearCard);
+  }
 });
 
 // 日付を直接入力した → 指定した期間にする
@@ -604,7 +610,11 @@ el.toc.addEventListener('click', (e) => {
   const target = document.querySelector(link.getAttribute('href'));
   if (!target) return;
   e.preventDefault();
+  scrollToSection(target);
+});
 
+/** セクションの上端が、固定ヘッダー（と、タブレット幅の固定バー）のすぐ下に来るようにスクロールする */
+function scrollToSection(target) {
   let offset = document.querySelector('.site-header').offsetHeight + 12;
   // 720〜1023px では条件バーも上に固定されているので、その高さも足す
   if (window.matchMedia('(min-width: 720px) and (max-width: 1023.98px)').matches) {
@@ -614,7 +624,7 @@ el.toc.addEventListener('click', (e) => {
   // 「視差効果を減らす」設定の人には、なめらかスクロールをしない
   const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
-});
+}
 
 /** スマホのパネル見出しの下に出す「今の条件」（例：「2024年 · Paper Lanterns · 30秒以上」）を更新する */
 function updateControlsSummary() {
