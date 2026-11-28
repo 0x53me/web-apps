@@ -13,6 +13,7 @@ import {
 } from './charts.js';
 import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
 import { buildShareData, renderShareImage } from './share.js';
+import { renderYearCard } from './yearly.js';
 
 // Chart.js 全体の見た目をページの色に合わせる
 applyChartTheme();
@@ -86,6 +87,7 @@ const el = {
   artistList: $('artist-list'),
   filterChips: $('filter-chips'),
   artistCard: $('artist-card'),
+  yearCard: $('year-card'),
   shareBtn: $('share-btn'),
   shareDialog: $('share-dialog'),
   rankingSection: $('ranking-section'),
@@ -425,7 +427,11 @@ el.artistInput.addEventListener('change', () => {
 el.artistInput.addEventListener('input', () => el.artistInput.setCustomValidity(''));
 
 // ランキングの名前を押した → 今の絞り込みを残したまま、1段下を追加して、ページ上部へ
-el.ranking.addEventListener('click', (e) => {
+// ランキングと年まとめのトップ5は、同じ部品なので同じ処理で絞り込む
+el.ranking.addEventListener('click', onRankClick);
+el.yearCard.addEventListener('click', onRankClick);
+
+function onRankClick(e) {
   const btn = e.target.closest('[data-artist], [data-album], [data-track-id]');
   if (!btn) return;
   if (btn.dataset.trackId !== undefined) {
@@ -436,7 +442,7 @@ el.ranking.addEventListener('click', (e) => {
     setFilter({ artist: btn.dataset.artist });
   }
   el.dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
+}
 
 // ---------- 共有画像 ----------
 
@@ -612,6 +618,18 @@ function render() {
     renderArtistCard(el.artistCard, res.artistFocus, state.artists.firstListen.get(res.artistFocus.name));
   }
   hydrateArtwork(el.artistCard);
+
+  // 年まとめ：期間がちょうど1年（1/1〜12/31）で、絞り込みをしていないときだけ出す
+  // 出しているときは、同じ数字が並ぶので、下の4枚のサマリーカードは隠す
+  const year = selectedYear();
+  const showYear = year !== null && res.yearTotals.has(year) &&
+                   state.artist === null && state.album === null && state.track === null;
+  el.yearCard.hidden = !showYear;
+  el.summary.hidden = showYear;
+  if (showYear) {
+    renderYearCard(el.yearCard, res, year, state.bounds, isArtworkEnabled());
+    hydrateArtwork(el.yearCard);
+  }
   renderSummary(el.summary, res.summary, state.thresholdSec);
   // 曲で絞り込み中は1曲しかないので、ランキングは隠す
   el.rankingSection.hidden = state.track !== null;
@@ -636,6 +654,14 @@ function render() {
   renderHBar('platform', el.platformChart,
     foldOther(res.behavior.platforms.map(p => ({ label: p.name, value: +(p.ms / 3600000).toFixed(2) })), 7),
     (v) => fmtHoursMin(v * 3600000));
+}
+
+/** 期間がちょうど1年（その年の 1/1〜12/31）なら、その年。そうでなければ null */
+function selectedYear() {
+  const { from, to } = state.range;
+  if (from === null || to === null) return null;
+  const y = Math.floor(from / 10000);
+  return from === y * 10000 + 101 && to === y * 10000 + 1231 ? y : null;
 }
 
 function drawRanking() {

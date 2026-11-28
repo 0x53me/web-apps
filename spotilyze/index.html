@@ -158,6 +158,9 @@
     <!-- 分析結果の本体（PC の広い画面では、条件パネルの右側の列になる） -->
     <div class="dash-main">
 
+    <!-- 期間で1年を選んでいるとき（絞り込みなし）だけ出る「○年のまとめ」。中身は yearly.js で作る -->
+    <section id="year-card" class="card year-card" hidden></section>
+
     <!-- アーティスト・曲で絞り込んでいるときだけ出る見出しカード -->
     <section id="artist-card" class="card artist-card" hidden></section>
 

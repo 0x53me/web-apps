@@ -635,6 +635,27 @@ button.rank-title {
 .rank-value small { font-size: 0.73rem; color: var(--muted); }
 .ranking .empty { color: var(--muted); padding: 8px 0; }
 
+/* ---------- 年まとめ ---------- */
+/* 上の方だけ、ほんのりアクセント色を混ぜて「特別なカード」に見せる */
+.year-card { background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface) 160px); }
+.year-head { margin-bottom: 14px; }
+.year-head h2 { margin: 0; font-size: 1.35rem; }
+.year-stats, .year-peaks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.year-stat, .year-peak { padding: 12px 14px; border-radius: 10px; background: var(--surface-2); }
+.year-stat-value { margin: 2px 0; font-size: 1.45rem; font-weight: 700; line-height: 1.2; }
+.year-delta { margin: 0; font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.year-delta.is-up { color: var(--accent-ink); font-weight: 600; }
+.year-note { margin-top: 8px; }
+.year-peaks { margin-top: 10px; }
+.year-peak-value { margin: 2px 0 0; font-size: 1.15rem; font-weight: 700; }
+.year-peak-value small { margin-left: 8px; font-size: 0.8rem; font-weight: 500; color: var(--muted); }
+/* トップ5の3つのリスト：広い画面では横に3つ、狭い画面では縦に並ぶ */
+.year-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 24px; margin-top: 18px; }
+.ranking-compact .rank-item { padding: 6px 0; gap: 8px; }
+.ranking-compact .rank-item.has-art { grid-template-columns: 1.4em 36px 1fr auto; }
+.ranking-compact .art { width: 36px; height: 36px; }
+.ranking-compact .rank-value small { display: none; } /* 狭いので、回数だけ出す */
+
 /* ---------- グラフ ---------- */
 .chart-box { position: relative; height: 260px; }
 .timeline-note { margin: -4px 0 10px; } /* 推移グラフの指標の説明（見出しの下） */
@@ -697,6 +718,7 @@ button.rank-title {
    ============================================================= */
 @media (min-width: 720px) {
   .summary-grid { grid-template-columns: repeat(4, 1fr); }
+  .year-stats { grid-template-columns: repeat(4, 1fr); }
   .stat-value { font-size: 1.7rem; }
   .features { grid-template-columns: repeat(4, 1fr); }
   .sp-only { display: none; }

@@ -84,7 +84,7 @@ export function renderRanking(listEl, rankings, view) {
   if (items.length === 0) {
     const li = document.createElement('li');
     li.className = 'empty';
-    li.textContent = 'この条件に当てはまるデータがありません';
+    li.textContent = view.emptyText || 'この条件に当てはまるデータがありません';
     listEl.append(li);
     return;
   }

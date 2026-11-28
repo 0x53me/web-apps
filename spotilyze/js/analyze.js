@@ -71,6 +71,9 @@ export function aggregate(records, opts) {
   const yearMap = new Map();
   // 曲ごとの「初めて再生した記録」。期間に関係なくデータ全体から探す（＝本当に出会った月がわかる）
   const trackFirst = new Map(); // trackId → record
+  // 年ごとの合計（期間・絞り込みに関係なくデータ全体）。年まとめの「前年比」に使う
+  const allYearMap = new Map();
+  const dayMap = new Map();     // 20240501 → その日の再生時間（ミリ秒）。「いちばん聴いた日」用
 
   // ---- 習慣：曜日×時間帯（7×24マス）の再生時間 ----
   // 普通の配列より速い「型付き配列」。index = 曜日 * 24 + 時
@@ -91,6 +94,7 @@ export function aggregate(records, opts) {
       const f = trackFirst.get(r.trackId);
       if (f === undefined || r.date < f.date) trackFirst.set(r.trackId, r);
     }
+    if (r.kind !== 'other') addTimeline(timelineEntry(allYearMap, r.y), r, counted);
 
     if (r.date < from || r.date > to) continue; // 期間フィルター
     if (r.kind === 'other') { otherCount++; continue; }
@@ -133,6 +137,7 @@ export function aggregate(records, opts) {
     addTimeline(timelineEntry(yearMap, r.y), r, counted);
     // ヒートマップ・プラットフォームは「時間」なので、しきい値に関係なく全部足す
     heat[r.dow * 24 + r.hour] += r.ms;
+    dayMap.set(r.date, (dayMap.get(r.date) || 0) + r.ms);
     platformMap.set(r.platform, (platformMap.get(r.platform) || 0) + r.ms);
 
     // --- ポッドキャスト・動画の番組 ---
@@ -176,14 +181,30 @@ export function aggregate(records, opts) {
   const hasData = firstDate !== Infinity;
 
   // 「新しく聴き始めた曲」：初めて再生した日が期間内で、絞り込みの条件にも合う曲を、その月・年に1つ数える
+  // あわせて「この期間に出会った曲」（初めて再生した日が期間内の曲）の一覧も作る
+  const discoveries = [];
   for (const r of trackFirst.values()) {
+    timelineEntry(allYearMap, r.y).newTracks++; // 年ごとの合計は、期間・絞り込みに関係なく数える
     if (r.date < from || r.date > to) continue;
     if (artistFilter !== null && r.artist !== artistFilter) continue;
     if (albumFilter !== null && (r.album !== albumFilter.name || r.artist !== albumFilter.artist)) continue;
     if (trackFilter !== null && r.trackId !== trackFilter) continue;
     timelineEntry(monthMap, r.y * 100 + r.mo).newTracks++;
     timelineEntry(yearMap, r.y).newTracks++;
+    const t = trackMap.get(r.trackId);
+    if (t) discoveries.push({ ...t, firstDate: r.date });
   }
+
+  // いちばん聴いた日・月（再生時間で比べる）
+  let bestDay = null;
+  for (const [date, ms] of dayMap) if (!bestDay || ms > bestDay.ms) bestDay = { date, ms };
+  let bestMonth = null;
+  for (const [ym, v] of monthMap) {
+    const ms = v.music + v.podcast + v.video;
+    if (!bestMonth || ms > bestMonth.ms) bestMonth = { y: Math.floor(ym / 100), m: ym % 100, ms };
+  }
+  const yearTotals = new Map();
+  for (const [y, v] of allYearMap) yearTotals.set(y, toRow(String(y), v));
 
   // アーティストの画像の代わりに使う「その人のいちばん聴いた曲」を決める
   // （履歴データにはアーティストIDが無く、写真を直接取れないため）
@@ -270,6 +291,10 @@ export function aggregate(records, opts) {
       monthly: hasData ? fillMonths(monthMap, firstDate, lastDate) : [],
       yearly: hasData ? fillYears(yearMap, firstDate, lastDate) : [],
     },
+    // 年まとめ用
+    discoveries,  // この期間に初めて聴いた曲（並べ替えは表示のときに topN で行う）
+    peaks: { day: bestDay, month: bestMonth },
+    yearTotals,   // 年 → 1年ぶんの合計（データ全体。絞り込みなし）
     heatmap: heat,
     behavior: {
       musicCount,
