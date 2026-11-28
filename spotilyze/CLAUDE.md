@@ -12,6 +12,7 @@ Spotify の拡張ストリーミング履歴(`Streaming_History_*.json`)をブ�
 - `js/parser.js`: 読み込み・形式チェック・前処理・個人情報の破棄
 - `js/analyze.js`: 集計。**DOM に触らない純粋な計算**。`aggregate()` 1回のループで全指標を出す
 - `js/charts.js`: 描画(サマリー・ランキング・Chart.js・ヒートマップ)
+- `js/insights.js`: 「聴いた日」カレンダー（連続日数つき）・「順位の移り変わり」の表・「聴いた国・地域」・「最近聴かなくなった曲」
 - `js/yearly.js`: 「○年のまとめ」カード(期間がちょうど1年 かつ 絞り込みなし のときだけ表示)
 - `js/artwork.js`: ジャケ写取得(Spotify oEmbed)。**唯一の外部通信**
 - `js/share.js`: 共有用まとめ画像(Canvas 1080×1920)
@@ -23,6 +24,7 @@ Spotify の拡張ストリーミング履歴(`Streaming_History_*.json`)をブ�
 - 外部ライブラリは Chart.js 4.4.1(cdnjs + SRI)のみ。追加する場合は先に相談
 - ビルド不要の HTML/CSS/ES Modules。ローカル確認は `npx serve .` などのサーバー経由(ダブルクリックでは動かない)
 - デザインは Linear / Vercel 風のフラット: 白基調(`#fff` / `#fafafa` / `#f4f4f5`)、区切りは 1px の線 `#e4e4e7` と余白だけ。影・ピル型・大きな角丸・絵文字は使わない(アイコンは線画SVG)。数値は `tabular-nums`
+- 「順位の移り変わり」の5本の線は `--series-1〜5`（dataviz の参照パレット：青・オレンジ・アクア・黄・マゼンタ）。色だけに頼らず点の形と表でも区別する
 - 色: ボタンなどのアクセントは `#16a34a`(上の文字は必ず白)、グラフ・ヒートマップの楽曲は `#1db954`、明るい背景上の緑文字は `--accent-ink: #15803d`
 - 実データ(`Streaming_History*.json`・`*.zip` など)は `.gitignore` 済み。絶対にコミットしない
 - 機能を変えたら `README.md`(できること・ファイル構成・プライバシー方針)も更新する

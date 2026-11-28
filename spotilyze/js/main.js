@@ -9,8 +9,11 @@ import { parseFiles } from './parser.js';
 import { aggregate, dateBounds, dateToInput, inputToDate, artistIndex } from './analyze.js';
 import {
   renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap, renderArtistCard, renderAlbumCard, renderTrackCard,
-  renderBehaviorStats, renderHBar, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
+  renderBehaviorStats, renderHBar, renderBump, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
 } from './charts.js';
+import {
+  calendarYears, renderCalendar, scrollCalendarToLatest, renderBumpTable, renderCountryTrips, countryName, renderForgotten,
+} from './insights.js';
 import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
 import { buildShareData, renderShareImage } from './share.js';
 import { renderYearCard } from './yearly.js';
@@ -48,6 +51,7 @@ const state = {
   rank: { type: 'artists', metric: 'plays', count: 25 },
   timelineUnit: 'monthly',
   timelineMetric: 'time', // 推移グラフの指標：time / plays / newTracks / artists
+  calendarYear: null,     // カレンダーで表示中の年（null = 期間内でいちばん新しい年）
 };
 
 // ---------- 画面の要素 ----------
@@ -104,6 +108,23 @@ const el = {
   shareImg: $('share-img'),
   shareSave: $('share-save'),
   shareSend: $('share-send'),
+  bumpSection: $('bump-section'),
+  bumpNote: $('bump-note'),
+  bumpChart: $('bump-chart'),
+  bumpTable: $('bump-table'),
+  calendar: $('calendar'),
+  calScroll: $('cal-scroll'),
+  calStats: $('cal-stats'),
+  calYear: $('cal-year'),
+  calPrev: $('cal-prev'),
+  calNext: $('cal-next'),
+  countrySection: $('country-section'),
+  countryChart: $('country-chart'),
+  countryBox: $('country-box'),
+  countryTrips: $('country-trips'),
+  forgottenSection: $('forgotten-section'),
+  forgottenNote: $('forgotten-note'),
+  forgotten: $('forgotten'),
 };
 
 // ---------- ファイルの受け取り ----------
@@ -151,6 +172,7 @@ el.resetBtn.addEventListener('click', () => {
   state.artist = null;
   state.album = null;
   state.track = null;
+  state.calendarYear = null;
   syncRankTabs();
   renderFilterChips();
   el.loadReport.innerHTML = '';
@@ -457,6 +479,9 @@ el.artistInput.addEventListener('input', () => el.artistInput.setCustomValidity(
 // ランキングと年まとめのトップ5は、同じ部品なので同じ処理で絞り込む
 el.ranking.addEventListener('click', onRankClick);
 el.yearCard.addEventListener('click', onRankClick);
+el.bumpTable.addEventListener('click', onRankClick);
+el.countryTrips.addEventListener('click', onRankClick);
+el.forgotten.addEventListener('click', onRankClick);
 
 function onRankClick(e) {
   const btn = e.target.closest('[data-artist], [data-album], [data-track-id]');
@@ -568,6 +593,17 @@ setupSegmented(el.rankMetric, (v) => { state.rank.metric = v; drawRanking(); });
 el.rankCount.addEventListener('change', () => { state.rank.count = Number(el.rankCount.value); drawRanking(); });
 setupSegmented(el.timelineUnit, (v) => { state.timelineUnit = v; drawTimeline(); });
 setupSegmented(el.timelineMetric, (v) => { state.timelineMetric = v; drawTimeline(); });
+
+// カレンダーの「‹ ›」：表示する年を1年ずつ切り替える（再集計しない）
+el.calPrev.addEventListener('click', () => moveCalendarYear(-1));
+el.calNext.addEventListener('click', () => moveCalendarYear(+1));
+function moveCalendarYear(step) {
+  const years = calendarYears(state.result.days);
+  const i = years.indexOf(state.calendarYear);
+  if (i < 0 || !years[i + step]) return;
+  state.calendarYear = years[i + step];
+  drawCalendar();
+}
 
 // ---------- スマホ用：ハンバーガーメニューで開く条件パネル ----------
 // （PCでは CSS でハンバーガーを隠し、条件バーを上部に常に出しているので、ここは関係しない）
@@ -693,6 +729,21 @@ function render() {
   drawTimeline();
   renderHeatmap(el.heatmap, el.heatmapPeak, res.heatmap);
   renderBehaviorStats(el.behaviorStats, res.behavior);
+  drawCalendar();
+
+  // 最近聴かなくなった曲：曲で絞り込み中は1曲しかないので隠す
+  el.forgottenSection.hidden = state.track !== null;
+  if (!el.forgottenSection.hidden) {
+    renderForgotten(el.forgotten, el.forgottenNote, res.forgotten, isArtworkEnabled());
+    hydrateArtwork(el.forgotten);
+  }
+
+  // 国・地域：国の記録が1件も無いデータ（古い形式など）ではセクションごと隠す
+  el.countrySection.hidden = res.countries.length === 0;
+  if (!el.countrySection.hidden) {
+    renderCountryTrips(el.countryTrips, res.countries, isArtworkEnabled());
+    hydrateArtwork(el.countryTrips);
+  }
 
   // ポッドキャスト：データ全体に番組が1つも無いとき・絞り込み中は、セクションごと隠す
   const showPodcast = state.hasShows && state.artist === null && state.album === null && state.track === null;
@@ -710,6 +761,49 @@ function render() {
   renderHBar('platform', el.platformChart,
     foldOther(res.behavior.platforms.map(p => ({ label: p.name, value: +(p.ms / 3600000).toFixed(2) })), 7),
     (v) => fmtHoursMin(v * 3600000));
+
+  // 国が1つだけならグラフは出さず、下の一文（「すべて日本で再生しています」）だけにする
+  el.countryBox.hidden = res.countries.length < 2;
+  if (!el.countryBox.hidden) {
+    renderHBar('country', el.countryChart,
+      foldOther(res.countries.map(c => ({ label: countryName(c.code), value: +(c.ms / 3600000).toFixed(2) })), 7),
+      (v) => fmtHoursMin(v * 3600000));
+  }
+
+  // 順位の移り変わり：絞り込みなし、かつ2年以上にまたがるときだけ
+  const ay = res.artistYears;
+  el.bumpSection.hidden = !ay || ay.years.length < 2 || ay.series.length === 0;
+  if (!el.bumpSection.hidden) {
+    el.bumpNote.textContent = `この期間の再生回数トップ${ay.series.length}組の、年ごとの順位（${ay.maxRank}位より下は「圏外」）`;
+    renderBump(el.bumpChart, ay);
+    renderBumpTable(el.bumpTable, ay);
+  }
+}
+
+/** カレンダーを描く。表示する年が期間の外になっていたら、期間内でいちばん新しい年にする */
+function drawCalendar() {
+  const res = state.result;
+  const years = calendarYears(res.days);
+  if (years.length === 0) {
+    el.calendar.replaceChildren();
+    el.calStats.innerHTML = '';
+    el.calYear.textContent = '—';
+    el.calPrev.disabled = el.calNext.disabled = true;
+    return;
+  }
+  if (!years.includes(state.calendarYear)) state.calendarYear = years[years.length - 1];
+  const y = state.calendarYear;
+  const i = years.indexOf(y);
+  el.calYear.textContent = `${y}年`;
+  el.calPrev.disabled = i === 0;
+  el.calNext.disabled = i === years.length - 1;
+  // マスを塗る範囲：期間の指定とデータの最初・最後の日の重なり（その外は「まだ使っていない時期」なので空白）
+  const span = {
+    from: Math.max(state.range.from ?? 0, state.bounds.min),
+    to: Math.min(state.range.to ?? 99999999, state.bounds.max),
+  };
+  renderCalendar(el.calendar, el.calStats, res.days, y, span);
+  scrollCalendarToLatest(el.calScroll, el.calendar);
 }
 
 /** 期間がちょうど1年（その年の 1/1〜12/31）なら、その年。そうでなければ null */

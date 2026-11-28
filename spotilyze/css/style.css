@@ -36,6 +36,12 @@
   --chart-2: #ea580c;  /* ポッドキャスト */
   --chart-3: #2563eb;  /* 動画 */
   --heat: #1db954;     /* ヒートマップの「多い」側の色（1色の濃淡で量を表す） */
+  /* 「順位の移り変わり」の5本の線の色（色覚の違いがあっても隣どうしを見分けやすい順番。形と表でも区別する） */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
 }
 
 /* ---------- 色などの変数（ダーク）：OS の設定がダークのとき ---------- */
@@ -62,6 +68,11 @@
     --chart-2: #f97316;
     --chart-3: #3b82f6;
     --heat: #1db954;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+    --series-5: #d55181;
   }
 }
 
@@ -804,6 +815,69 @@ button.rank-title {
   background: linear-gradient(to right, var(--surface-2), var(--heat));
 }
 
+/* ---------- 聴いた日（カレンダー） ---------- */
+/* 年の切り替え「‹ 2024年 ›」 */
+.year-nav { display: inline-flex; align-items: center; gap: 4px; }
+.year-nav-btn {
+  width: 34px; height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.year-nav-btn:hover:not(:disabled) { background: var(--surface-2); }
+.year-nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.year-nav-label { min-width: 4.5em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cal-stats { grid-template-columns: repeat(3, 1fr); margin-bottom: 16px; }
+@media (max-width: 719.98px) { .cal-stats { gap: 8px; } .cal-stats .stat-inner { padding: 10px; } .cal-stats .stat-value { font-size: 1.25rem; } }
+#cal-scroll { position: relative; } /* 横スクロールの位置計算（offsetLeft）の基準にする */
+.calendar {
+  display: grid;
+  /* 列（週の数）は JS で指定する。行：月の見出し ＋ 月〜日の7段 */
+  grid-template-rows: auto;
+  grid-auto-rows: auto;
+  gap: 2px;
+  min-width: 640px;
+}
+.cal-month, .cal-dow { font-size: 0.68rem; color: var(--muted); white-space: nowrap; line-height: 1.4; }
+.cal-month { grid-column-end: span 3; }
+.cal-dow { display: flex; align-items: center; }
+.cal-cell {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--heat) calc(var(--v, 0) * 100%), var(--surface-3));
+}
+.cal-cell.is-out { background: transparent; }
+.cal-cell:not(.is-out):hover { outline: 2px solid var(--text); outline-offset: -1px; }
+
+/* ---------- 順位の移り変わり（表） ---------- */
+.table-scroll { overflow-x: auto; margin-top: 16px; }
+.bump-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.bump-table th, .bump-table td { padding: 8px 10px; border-top: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.bump-table thead th { border-top: 0; font-weight: 500; color: var(--muted); font-size: 0.78rem; }
+.bump-table th[scope="row"], .bump-table thead th:first-child { text-align: left; }
+.bump-name { display: flex; align-items: center; gap: 8px; max-width: 16em; }
+.bump-name .rank-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bump-table td.is-out { color: var(--muted); }
+.bump-table td.is-first { font-weight: 700; }
+/* 線の色の目印（グラフの点の形にも合わせる） */
+.bump-key { width: 10px; height: 10px; flex: none; }
+.bump-key-1 { background: var(--series-1); border-radius: 50%; }
+.bump-key-2 { background: var(--series-2); }
+.bump-key-3 { background: var(--series-3); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.bump-key-4 { background: var(--series-4); transform: rotate(45deg) scale(0.85); }
+.bump-key-5 { background: var(--series-5); clip-path: polygon(0 0, 100% 0, 50% 100%); } /* 下向きの三角 */
+
+/* ---------- 聴いた国・地域 ---------- */
+.country-trips { margin-top: 16px; }
+.country-trips .year-lists { margin-top: 8px; }
+.country-title { margin: 0 0 4px; display: grid; }
+.country-sub { font-size: 0.76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
 /* =============================================================
    画面が広いとき（タブレット・PC）の調整
    ============================================================= */
@@ -888,6 +962,7 @@ button.rank-title {
 /* とても狭いスマホ（幅360px以下など） */
 @media (max-width: 380px) {
   .stat-value { font-size: 1.3rem; }
+  .cal-stats .stat-value { font-size: 1.1rem; }
   .segmented button { padding: 4px 10px; }
   .rank-item { gap: 8px; }
 }

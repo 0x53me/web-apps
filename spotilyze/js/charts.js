@@ -132,6 +132,7 @@ export function renderRanking(listEl, rankings, view) {
     // 年まとめ（compact）では、アーティストにも2行目（いちばん聴いた曲）を付けて、曲のリストと行の高さを揃える
     if (view.type === 'artists' && view.compact && item.topTrack) sub.textContent = '♪ ' + item.topTrack;
     if (view.type === 'shows') sub.textContent = `${fmtInt(item.episodes)} エピソード` + (item.video ? ' · 動画あり' : '');
+    if (view.subText) sub.textContent = view.subText(item); // 2行目を呼び出し側で決めたいとき（最近聴かなくなった曲など）
 
     // 値の大きさを表すバー（幅は JS から style.width で指定）
     const bar = document.createElement('span');
@@ -298,7 +299,89 @@ export function renderTimeline(canvas, rows, metricKey = 'time') {
   });
 }
 
-// ---------- 横棒グラフ（終了理由・プラットフォーム） ----------
+// ---------- 順位の移り変わり（Chart.js の折れ線） ----------
+
+// 線ごとに点の形も変えて、色だけに頼らずに見分けられるようにする
+// 5本目は「下向きの三角」（三角を180度回す）
+const BUMP_POINTS = ['circle', 'rect', 'triangle', 'rectRot', 'triangle'];
+const BUMP_ROTATION = [0, 0, 0, 0, 180];
+
+/**
+ * 上位アーティストの年ごとの順位を折れ線で描く（上が1位）。圏外の年は線が途切れる
+ * @param {HTMLCanvasElement} canvas
+ * @param {{years: number[], series: {name: string, ranks: (number|null)[]}[]}} ay  aggregate() の artistYears
+ */
+export function renderBump(canvas, ay) {
+  const surface = cssVar('--surface');
+  const labels = ay.years.map(y => `${y}年`);
+  const datasets = ay.series.map((s, i) => {
+    const color = cssVar(`--series-${i + 1}`);
+    return {
+      label: s.name,
+      data: s.ranks,
+      borderColor: color,
+      backgroundColor: color,
+      borderWidth: 2,
+      pointStyle: BUMP_POINTS[i],
+      pointRotation: BUMP_ROTATION[i],
+      pointRadius: 6,
+      pointHoverRadius: 8,
+      pointBorderColor: surface, // 点のまわりに背景色の縁を付けて、重なっても見分けやすく
+      pointBorderWidth: 2,
+      spanGaps: false,           // 圏外（null）の年は線をつながない
+    };
+  });
+  // 縦軸の下端：出てくるいちばん下の順位（最低でも5位まで見せる）
+  const worst = Math.max(5, ...ay.series.flatMap(s => s.ranks.filter(r => r !== null)));
+
+  if (charts.bump) {
+    const c = charts.bump;
+    c.data.labels = labels;
+    c.data.datasets = datasets;
+    c.options.scales.y.max = worst + 0.5;
+    c.update();
+    return;
+  }
+
+  const text = cssVar('--muted'), grid = cssVar('--border');
+  charts.bump = new Chart(canvas, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: ANIMATION,
+      interaction: { mode: 'index', intersect: false }, // その年の全員の順位をまとめて出す
+      layout: { padding: { left: 4, right: 12 } },
+      scales: {
+        x: { ticks: { color: text }, grid: { display: false }, offset: true },
+        y: {
+          // 上が1位。上下に半目盛りの余白を取って、1位・最下位の点が枠に重ならないようにする
+          reverse: true, min: 0.5, max: worst + 0.5,
+          // 目盛りは 1位, 2位, … の整数だけにする（余白の 0.5 などは出さない）
+          afterBuildTicks: (axis) => {
+            const ticks = [];
+            for (let v = Math.ceil(axis.min); v <= Math.floor(axis.max); v++) ticks.push({ value: v });
+            axis.ticks = ticks;
+          },
+          ticks: { color: text, callback: (v) => `${v}位` },
+          grid: { color: grid },
+        },
+      },
+      plugins: {
+        legend: { position: 'bottom', labels: { color: cssVar('--text'), usePointStyle: true, boxWidth: 8, padding: 14 } },
+        tooltip: {
+          usePointStyle: true,
+          filter: (item) => item.parsed.y !== null,  // 圏外の人はツールチップに出さない
+          itemSort: (a, b) => a.parsed.y - b.parsed.y, // 順位の高い順
+          callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${ctx.parsed.y}位` },
+        },
+      },
+    },
+  });
+}
+
+// ---------- 横棒グラフ（終了理由・プラットフォーム・国） ----------
 
 /**
  * 1系列の横棒グラフ。項目名が長くても読みやすいので、内訳にはドーナツより横棒を使う。

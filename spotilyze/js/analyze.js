@@ -73,7 +73,19 @@ export function aggregate(records, opts) {
   const trackFirst = new Map(); // trackId → record
   // 年ごとの合計（期間・絞り込みに関係なくデータ全体）。年まとめの「前年比」に使う
   const allYearMap = new Map();
-  const dayMap = new Map();     // 20240501 → その日の再生時間（ミリ秒）。「いちばん聴いた日」用
+  const dayMap = new Map();     // 20240501 → その日の再生時間（ミリ秒）。「いちばん聴いた日」・カレンダー用
+
+  // ---- 最近聴かなくなった曲：期間に関係なくデータ全体で、曲ごとの合計と「最後に聴いた日」を持つ ----
+  const trackLife = new Map();  // trackId → { id, name, artist, album, plays, ms, last }
+  let dataLastDate = 0;         // データ全体の最後の日（これを「今」とみなす）
+  let dataFirstDate = Infinity; // データ全体の最初の日
+
+  // ---- 順位の移り変わり：年 → (アーティスト名 → { plays, ms })。絞り込みなしのときだけ数える ----
+  const noFilter = artistFilter === null && albumFilter === null && trackFilter === null;
+  const yearArtist = new Map();
+
+  // ---- 国・地域：国コード → { ms, plays, first, last, tracks: Map(trackId → 曲) } ----
+  const countryMap = new Map();
 
   // ---- 習慣：曜日×時間帯（7×24マス）の再生時間 ----
   // 普通の配列より速い「型付き配列」。index = 曜日 * 24 + 時
@@ -94,7 +106,20 @@ export function aggregate(records, opts) {
       const f = trackFirst.get(r.trackId);
       if (f === undefined || r.date < f.date) trackFirst.set(r.trackId, r);
     }
-    if (r.kind !== 'other') addTimeline(timelineEntry(allYearMap, r.y), r, counted);
+    if (r.kind !== 'other') {
+      addTimeline(timelineEntry(allYearMap, r.y), r, counted);
+      if (r.date > dataLastDate) dataLastDate = r.date;
+      if (r.date < dataFirstDate) dataFirstDate = r.date;
+    }
+    // 最近聴かなくなった曲：アーティスト・アルバムの絞り込みには合わせる（期間は見ない）
+    if (counted && r.kind === 'music' && r.trackId &&
+        (artistFilter === null || r.artist === artistFilter) &&
+        (albumFilter === null || (r.album === albumFilter.name && r.artist === albumFilter.artist))) {
+      let t = trackLife.get(r.trackId);
+      if (!t) { t = { id: r.trackId, name: r.track, artist: r.artist, album: r.album, plays: 0, ms: 0, last: 0 }; trackLife.set(r.trackId, t); }
+      t.plays++; t.ms += r.ms;
+      if (r.date > t.last) t.last = r.date;
+    }
 
     if (r.date < from || r.date > to) continue; // 期間フィルター
     if (r.kind === 'other') { otherCount++; continue; }
@@ -139,6 +164,18 @@ export function aggregate(records, opts) {
     heat[r.dow * 24 + r.hour] += r.ms;
     dayMap.set(r.date, (dayMap.get(r.date) || 0) + r.ms);
     platformMap.set(r.platform, (platformMap.get(r.platform) || 0) + r.ms);
+    if (r.country) {
+      let c = countryMap.get(r.country);
+      if (!c) { c = { code: r.country, ms: 0, plays: 0, first: r.date, last: r.date, tracks: new Map() }; countryMap.set(r.country, c); }
+      c.ms += r.ms; c.plays += p;
+      if (r.date < c.first) c.first = r.date;
+      if (r.date > c.last) c.last = r.date;
+      if (r.kind === 'music' && r.trackId) {
+        let t = c.tracks.get(r.trackId);
+        if (!t) { t = { id: r.trackId, name: r.track, artist: r.artist, album: r.album, plays: 0, ms: 0 }; c.tracks.set(r.trackId, t); }
+        t.plays += p; t.ms += r.ms;
+      }
+    }
 
     // --- ポッドキャスト・動画の番組 ---
     if (r.kind !== 'music') {
@@ -158,6 +195,13 @@ export function aggregate(records, opts) {
     if (r.skipped) skippedCount++;
     if (r.shuffle !== null) { shuffleKnown++; if (r.shuffle) shuffleOn++; }
     reasonMap.set(r.reasonEnd, (reasonMap.get(r.reasonEnd) || 0) + 1);
+    if (noFilter && r.artist) {
+      let ya = yearArtist.get(r.y);
+      if (!ya) { ya = new Map(); yearArtist.set(r.y, ya); }
+      let a = ya.get(r.artist);
+      if (!a) { a = { plays: 0, ms: 0 }; ya.set(r.artist, a); }
+      a.plays += p; a.ms += r.ms;
+    }
 
     if (r.trackId) {
       let t = trackMap.get(r.trackId);
@@ -270,6 +314,46 @@ export function aggregate(records, opts) {
     uniqueArtists = me && me.plays > 0 ? 1 : 0;
   }
 
+  // ---- 最近聴かなくなった曲：最後に聴いた日が「今」の半年（182日）以上前で、3回以上聴いた曲を回数の多い順に ----
+  const forgottenCutoff = dataLastDate ? addDays(dataLastDate, -FORGOTTEN_DAYS) : 0;
+  const forgotten = {
+    cutoff: forgottenCutoff,
+    // データが半年ぶん以上ないと「昔」が無いので、判定できない
+    enoughData: hasData && dataLastDate > 0 && dataFirstDate <= forgottenCutoff,
+    tracks: topN([...trackLife.values()].filter(t => t.last < forgottenCutoff && t.plays >= FORGOTTEN_MIN_PLAYS), 'plays', 10),
+  };
+
+  // ---- 順位の移り変わり：この期間の上位5組の、年ごとの順位（21位以下は「圏外」= null） ----
+  let artistYears = null;
+  if (noFilter && hasData) {
+    const years = [];
+    for (let y = splitDate(firstDate).y; y <= splitDate(lastDate).y; y++) years.push(y);
+    const top = topN([...artistMap.values()], 'plays', 5);
+    // 年ごとに全アーティストを並べて「名前 → 順位」の表を作る
+    const rankOf = years.map(y => {
+      const list = [...(yearArtist.get(y) || new Map()).entries()]
+        .filter(([, v]) => v.plays > 0)
+        .sort((a, b) => (b[1].plays - a[1].plays) || (b[1].ms - a[1].ms));
+      const m = new Map();
+      list.forEach(([name], i) => m.set(name, i + 1));
+      return m;
+    });
+    artistYears = {
+      years,
+      maxRank: BUMP_MAX_RANK,
+      series: top.map(a => ({
+        name: a.name,
+        trackId: a.trackId ?? null,
+        ranks: rankOf.map(m => { const rk = m.get(a.name); return rk && rk <= BUMP_MAX_RANK ? rk : null; }),
+      })),
+    };
+  }
+
+  // ---- 国・地域：再生時間の多い順。各国でよく聴いた曲の上位3曲も付ける ----
+  const countries = [...countryMap.values()]
+    .sort((a, b) => b.ms - a.ms)
+    .map(c => ({ code: c.code, ms: c.ms, plays: c.plays, first: c.first, last: c.last, topTracks: topN([...c.tracks.values()], 'plays', 3) }));
+
   return {
     artistFocus,
     albumFocus,
@@ -298,6 +382,10 @@ export function aggregate(records, opts) {
     // 年まとめ用
     discoveries,  // この期間に初めて聴いた曲（並べ替えは表示のときに topN で行う）
     peaks: { day: bestDay, month: bestMonth },
+    days: dayMap,  // 日付 → その日の再生時間（カレンダー用。期間・絞り込みに合わせたもの）
+    forgotten,
+    artistYears,   // 絞り込み中は null
+    countries,
     yearTotals,   // 年 → 1年ぶんの合計（データ全体。絞り込みなし）
     heatmap: heat,
     behavior: {
@@ -314,6 +402,19 @@ export function aggregate(records, opts) {
         .sort((a, b) => b.ms - a.ms),
     },
   };
+}
+
+// 「最近聴かなくなった曲」の条件：最後に聴いてから182日（約半年）以上、3回以上聴いた曲
+const FORGOTTEN_DAYS = 182;
+const FORGOTTEN_MIN_PLAYS = 3;
+// 「順位の移り変わり」で順位を出す範囲（これより下の年は「圏外」として線を途切れさせる）
+const BUMP_MAX_RANK = 20;
+
+/** 20240501 の n 日後（n がマイナスなら n 日前）の日付を、同じ形式で返す */
+export function addDays(num, n) {
+  const { y, m, d } = splitDate(num);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return t.getUTCFullYear() * 10000 + (t.getUTCMonth() + 1) * 100 + t.getUTCDate();
 }
 
 /** 時系列の1か月（1年）ぶんの入れ物を取り出す。まだ無ければ 0 で作る */

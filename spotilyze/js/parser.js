@@ -139,6 +139,9 @@ function normalize(raw, isVideoFile) {
     shuffle: raw.shuffle === true ? true : raw.shuffle === false ? false : null, // null = 記録なし
     // スキップ：skipped が true、または「次へ」ボタンで終了したもの
     skipped: raw.skipped === true || raw.reason_end === 'fwdbtn',
+    // 再生した国（"JP" のような2文字の国コードだけ。IPアドレスなど細かい場所の情報は持たない）
+    country: typeof raw.conn_country === 'string' && /^[A-Z]{2}$/.test(raw.conn_country) && raw.conn_country !== 'ZZ'
+      ? raw.conn_country : null,
   };
   // ※ username / ip_addr_decrypted / user_agent_decrypted はコピーしていない
 }
