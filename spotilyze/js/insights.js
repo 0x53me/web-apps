@@ -363,12 +363,21 @@ export function renderSeasons(gridEl, tabsEl, seasons, o) {
     sub: s.months,
     build: (col) => addList(col, '曲', s.tracks, {
       type: 'tracks', art: o.art,
+      metric: 'yearCount', // バーの長さ = その季節に聴いた年の数
       emptyText: '当てはまる曲はありません',
-      // 2行目：アーティストと、その季節に聴いた年の数、合計の何回中その季節が何回か
-      subText: (t) => [t.artist, `${t.years}年`, `${fmtInt(t.totalPlays)}回中${fmtInt(t.plays)}回`].filter(Boolean).join(' · '),
-      value: (t) => [`${Math.round(t.share * 100)}%`, ''],
+      // 2行目：アーティストと「2022〜2024年の毎年」のような、その季節に聴いた年
+      subText: (t) => [t.artist, yearsText(t.years, s.label)].filter(Boolean).join(' · '),
+      // 右側：何年聴いたか ＋ 1年あたりの回数
+      value: (t) => [`${t.years.length}年`, `年${fmtInt(Math.round(t.avgPerYear))}回`],
     }),
   })), o.active);
+}
+
+/** [2022, 2023, 2024] と「夏」→「2022〜2024年 毎年夏」、[2021, 2023] →「2021・2023年の夏」 */
+function yearsText(years, label) {
+  const consecutive = years.every((y, i) => i === 0 || y === years[i - 1] + 1);
+  if (consecutive) return `${years[0]}〜${years[years.length - 1]}年 毎年${label}`;
+  return `${years.join('・')}年の${label}`;
 }
 
 // ---------- ○年前の今日 ----------
