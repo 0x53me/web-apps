@@ -89,7 +89,8 @@ export function renderRanking(listEl, rankings, view) {
     return;
   }
 
-  const max = items[0][view.metric]; // 1位の値を 100% としてバーの長さを決める
+  // 1位の値を 100% としてバーの長さを決める（割合のランキングでは barMax: 1 を渡して、割合そのままの長さにする）
+  const max = view.barMax ?? items[0][view.metric];
 
   for (const [i, item] of items.entries()) {
     // 曲名などはユーザーのデータ由来なので、innerHTML ではなく textContent で入れる
@@ -144,9 +145,17 @@ export function renderRanking(listEl, rankings, view) {
     value.className = 'rank-value';
     const playsText = fmtInt(item.plays) + ' 回';
     const timeText = fmtHoursMin(item.ms);
-    value.innerHTML = view.metric === 'plays'
-      ? `<strong>${playsText}</strong><small>${timeText}</small>`
-      : `<strong>${timeText}</strong><small>${playsText}</small>`; // 数値だけなので innerHTML で安全
+    if (view.value) {
+      // 右側の値を呼び出し側で決めたいとき（例：「95%」と「20回中19回」）。[大きい字, 小さい字] を返してもらう
+      const [main, small] = view.value(item);
+      const s = document.createElement('strong'); s.textContent = main;
+      const m = document.createElement('small'); m.textContent = small;
+      value.append(s, m);
+    } else {
+      value.innerHTML = view.metric === 'plays'
+        ? `<strong>${playsText}</strong><small>${timeText}</small>`
+        : `<strong>${timeText}</strong><small>${playsText}</small>`; // 数値だけなので innerHTML で安全
+    }
 
     if (view.art) {
       // ジャケ写の枠。最初は頭文字を出し、artwork.js が画像に差し替える
@@ -406,6 +415,62 @@ function highlightBump(chart, index) {
     d.backgroundColor = c;
   });
   chart.update('none'); // アニメーションなしで即座に
+}
+
+// ---------- 再生の始まり方の年ごとの推移（100% 積み上げ棒） ----------
+
+/**
+ * @param {HTMLCanvasElement} canvas
+ * @param {{y: number, counts: object, total: number, shuffleKnown: number, shuffleOn: number}[]} years  古い年から順
+ * @param {{key: string, label: string, colorVar: string}[]} groups  insights.js の START_GROUPS
+ */
+export function renderStartYears(canvas, years, groups) {
+  const rows = years.filter(y => y.total > 0);
+  const labels = rows.map(y => `${y.y}年`);
+  const surface = cssVar('--surface');
+  const datasets = groups.map(g => ({
+    label: g.label,
+    data: rows.map(y => +(y.counts[g.key] / y.total * 100).toFixed(1)),
+    counts: rows.map(y => y.counts[g.key]), // ツールチップで回数も出すため（Chart.js は知らない項目を無視する）
+    backgroundColor: cssVar(g.colorVar),
+    borderColor: surface, borderWidth: { top: 2 }, borderSkipped: 'start', stack: 'total',
+  }));
+  const tooltip = {
+    label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y}%（${fmtInt(ctx.dataset.counts[ctx.dataIndex])} 回）`,
+    // その年のシャッフル率も一緒に出す
+    footer: (items) => {
+      const y = rows[items[0].dataIndex];
+      return y.shuffleKnown ? `シャッフル率: ${(y.shuffleOn / y.shuffleKnown * 100).toFixed(1)}%` : '';
+    },
+  };
+
+  if (charts.startYears) {
+    const c = charts.startYears;
+    c.data.labels = labels;
+    c.data.datasets = datasets;
+    c.options.plugins.tooltip.callbacks = tooltip;
+    c.update();
+    return;
+  }
+  const text = cssVar('--muted'), grid = cssVar('--border');
+  charts.startYears = new Chart(canvas, {
+    type: 'bar',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: ANIMATION,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: { stacked: true, ticks: { color: text, maxRotation: 0 }, grid: { display: false } },
+        y: { stacked: true, min: 0, max: 100, ticks: { color: text, callback: (v) => `${v}%` }, grid: { color: grid } },
+      },
+      plugins: {
+        legend: { position: 'bottom', labels: { color: cssVar('--text'), boxWidth: 12 } },
+        tooltip: { callbacks: tooltip },
+      },
+    },
+  });
 }
 
 // ---------- 横棒グラフ（終了理由・プラットフォーム） ----------

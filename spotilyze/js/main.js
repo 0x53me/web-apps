@@ -10,10 +10,11 @@ import { aggregate, dateBounds, dateToInput, inputToDate, artistIndex, unifyTrac
   comparePeriods, daysBetween, addDays } from './analyze.js';
 import {
   renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap, renderArtistCard, renderAlbumCard, renderTrackCard,
-  renderBehaviorStats, renderHBar, renderBump, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
+  renderBehaviorStats, renderHBar, renderBump, renderStartYears, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
 } from './charts.js';
 import {
   calendarYears, renderCalendar, scrollCalendarToLatest, renderBumpTable, renderObsessions, renderComebacks,
+  renderCompletions, renderStarts, START_GROUPS,
 } from './insights.js';
 import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
 import { buildShareData, renderShareImage } from './share.js';
@@ -109,6 +110,14 @@ const el = {
   comebackSection: $('comeback-section'),
   comebackNote: $('comeback-note'),
   comeback: $('comeback'),
+  completeSection: $('complete-section'),
+  completeNote: $('complete-note'),
+  complete: $('complete'),
+  tocComplete: $('toc-complete'),
+  startBar: $('start-bar'),
+  startLegend: $('start-legend'),
+  startYears: $('start-years'),
+  startChart: $('start-chart'),
   controls: $('controls'),
   menuBtn: $('menu-btn'),
   menuDot: $('menu-dot'),
@@ -710,6 +719,7 @@ el.yearCard.addEventListener('click', onRankClick);
 el.bumpTable.addEventListener('click', onRankClick);
 el.obsession.addEventListener('click', onRankClick);
 el.comeback.addEventListener('click', onRankClick);
+el.complete.addEventListener('click', onRankClick);
 el.compareLists.addEventListener('click', onRankClick);
 
 function onRankClick(e) {
@@ -963,16 +973,26 @@ function render() {
 
   // ハマった曲・再ブーム：曲で絞り込み中は1曲しかないので隠す（目次のリンクも一緒に）
   const oneTrack = state.track !== null;
-  for (const [section, toc] of [[el.obsessionSection, el.tocObsession], [el.comebackSection, el.tocComeback]]) {
+  // 最後まで聴いた曲も同じ（1曲だけなら、その曲の割合は見出しカード・サマリーでわかる）
+  for (const [section, toc] of [[el.obsessionSection, el.tocObsession], [el.comebackSection, el.tocComeback],
+                                [el.completeSection, el.tocComplete]]) {
     section.hidden = oneTrack;
     toc.hidden = oneTrack;
   }
   if (!oneTrack) {
     renderObsessions(el.obsession, el.obsessionNote, res.obsessions, isArtworkEnabled());
     renderComebacks(el.comeback, el.comebackNote, res.comebacks, isArtworkEnabled());
+    renderCompletions(el.complete, el.completeNote, res.completions, isArtworkEnabled());
     hydrateArtwork(el.obsession);
     hydrateArtwork(el.comeback);
+    hydrateArtwork(el.complete);
   }
+
+  // 再生の始まり方：内訳の帯と、2年以上あるときは年ごとの推移
+  const starts = res.behavior.starts;
+  renderStarts(el.startBar, el.startLegend, starts);
+  const startRows = starts.years.filter(y => y.total > 0);
+  el.startYears.hidden = startRows.length < 2;
 
   if (typeof Chart === 'undefined') return; // Chart.js が無いときは drawTimeline でメッセージ済み
   const total = res.behavior.musicCount;
@@ -982,6 +1002,7 @@ function render() {
   renderHBar('platform', el.platformChart,
     foldOther(res.behavior.platforms.map(p => ({ label: p.name, value: +(p.ms / 3600000).toFixed(2) })), 7),
     (v) => fmtHoursMin(v * 3600000));
+  if (!el.startYears.hidden) renderStartYears(el.startChart, starts.years, START_GROUPS);
 
   // 順位の移り変わり：絞り込みなし、かつ2年以上にまたがるときだけ
   const ay = res.artistYears;

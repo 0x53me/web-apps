@@ -213,6 +213,74 @@ export function renderComebacks(listEl, noteEl, items, art) {
   });
 }
 
+/**
+ * 最後まで聴いた曲：最後まで再生された割合の高い順
+ * @param {object[]} items  aggregate() の completions
+ */
+export function renderCompletions(listEl, noteEl, items, art) {
+  noteEl.textContent = '10回以上聴いた曲のうち、最後まで再生された割合が高い順（この期間・絞り込みの中で判定）';
+  renderRanking(listEl, { tracks: items }, {
+    type: 'tracks', metric: 'rate', count: 10, art, barMax: 1,
+    emptyText: '当てはまる曲はありません（この期間に10回以上聴いた曲が対象）',
+    value: (t) => [`${Math.round(t.rate * 100)}%`, `${fmtInt(t.plays)}回中${fmtInt(t.done)}回`],
+  });
+}
+
+// ---------- 再生の始まり方 ----------
+
+// 表示の順番・名前・色（色は「順位の移り変わり」と同じ参照パレット。その他は灰色）
+export const START_GROUPS = [
+  { key: 'self',   label: '自分で選んだ',   colorVar: '--series-1' },
+  { key: 'auto',   label: '自動で次の曲',   colorVar: '--series-3' },
+  { key: 'button', label: 'ボタン操作',     colorVar: '--series-4' },
+  { key: 'other',  label: 'その他',         colorVar: '--muted' },
+];
+
+/**
+ * 再生の始まり方の内訳を、1本の横長の帯（割合）＋ 項目ごとの数字で出す
+ * @param {{counts: object, total: number}} st  aggregate() の behavior.starts
+ */
+export function renderStarts(barEl, legendEl, st) {
+  barEl.replaceChildren();
+  legendEl.replaceChildren();
+  barEl.hidden = st.total === 0;
+  if (st.total === 0) {
+    const p = document.createElement('p');
+    p.className = 'section-note';
+    p.textContent = 'この期間には、再生の始まり方の記録がありません';
+    legendEl.append(p);
+    return;
+  }
+  for (const g of START_GROUPS) {
+    const n = st.counts[g.key];
+    const pct = n / st.total * 100;
+    if (n > 0) {
+      const seg = document.createElement('span');
+      seg.className = 'start-seg';
+      seg.style.flexGrow = String(n);
+      seg.style.background = `var(${g.colorVar})`;
+      seg.title = `${g.label}：${pct.toFixed(1)}%`;
+      barEl.append(seg);
+    }
+    // 色だけに頼らないよう、名前と数字も並べる
+    const li = document.createElement('li');
+    const key = document.createElement('span');
+    key.className = 'start-key';
+    key.style.background = `var(${g.colorVar})`;
+    key.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('span');
+    name.className = 'start-name';
+    name.textContent = g.label;
+    const val = document.createElement('span');
+    val.className = 'start-val';
+    val.innerHTML = `<strong>${pct.toFixed(1)}%</strong><small>${fmtInt(n)} 回</small>`; // 数字だけなので安全
+    li.append(key, name, val);
+    legendEl.append(li);
+  }
+  barEl.setAttribute('aria-label', START_GROUPS
+    .map(g => `${g.label} ${(st.counts[g.key] / st.total * 100).toFixed(1)}%`).join('、'));
+}
+
 /** 終わりの日付：同じ年なら月日だけ（"04/03"）、年をまたぐなら年から */
 function fmtShort(start, end) {
   const s = fmtDate(end);

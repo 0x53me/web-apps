@@ -136,6 +136,7 @@ function normalize(raw, isVideoFile) {
     // 行動の情報
     platform: groupPlatform(raw.platform),
     reasonEnd: raw.reason_end || '不明',
+    reasonStart: raw.reason_start || null, // 再生が始まった理由（null = 記録なし）。「再生の始まり方」に使う
     shuffle: raw.shuffle === true ? true : raw.shuffle === false ? false : null, // null = 記録なし
     // スキップ：skipped が true、または「次へ」ボタンで終了したもの
     skipped: raw.skipped === true || raw.reason_end === 'fwdbtn',

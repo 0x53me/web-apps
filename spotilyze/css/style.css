@@ -834,6 +834,25 @@ button.rank-title {
 
 /* 行動のスタット（カードの中にあるので、枠なしで背景色だけ） */
 .behavior-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+
+/* 再生の始まり方：割合の帯（1本を色で区切る）＋ 項目ごとの数字 */
+.start-block { margin: 20px 0 8px; }
+.start-bar { display: flex; height: 12px; border-radius: 4px; overflow: hidden; gap: 2px; background: var(--surface); }
+.start-bar[hidden] { display: none; }
+.start-seg { flex-basis: 0; min-width: 2px; }
+.start-legend {
+  list-style: none; margin: 12px 0 0; padding: 0;
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 16px;
+}
+@media (min-width: 720px) { .start-legend { grid-template-columns: repeat(4, 1fr); } }
+.start-legend li { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; font-size: 0.85rem; }
+.start-key { width: 10px; height: 10px; border-radius: 2px; }
+.start-val { grid-column: 2; display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.start-val strong { font-size: 1rem; }
+.start-val small { font-size: 0.75rem; color: var(--muted); }
+.start-legend .section-note { grid-column: 1 / -1; }
+.start-years { margin-top: 20px; }
+.start-years[hidden] { display: none; }
 .stat-inner { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
 
 /* ---------- ヒートマップ ---------- */

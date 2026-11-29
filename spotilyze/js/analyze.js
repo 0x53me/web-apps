@@ -89,6 +89,9 @@ export function aggregate(records, opts) {
   let musicCount = 0, skippedCount = 0, shuffleKnown = 0, shuffleOn = 0;
   const reasonMap = new Map();   // reason_end → 件数
   const platformMap = new Map(); // プラットフォーム → 再生時間（全種別）
+  // 再生の始まり方（reason_start）：全体と年ごと。記録の無い再生（古いデータなど）は数えない
+  const startAll = emptyStarts();
+  const startYear = new Map();   // 年 → emptyStarts() と同じ形（＋その年のシャッフル率用の数）
 
   for (const r of records) {
     const counted = r.ms >= thresholdMs; // しきい値以上なら「1再生」
@@ -162,6 +165,16 @@ export function aggregate(records, opts) {
     if (r.skipped) skippedCount++;
     if (r.shuffle !== null) { shuffleKnown++; if (r.shuffle) shuffleOn++; }
     reasonMap.set(r.reasonEnd, (reasonMap.get(r.reasonEnd) || 0) + 1);
+    {
+      let ys = startYear.get(r.y);
+      if (!ys) { ys = emptyStarts(); startYear.set(r.y, ys); }
+      if (r.reasonStart) {
+        const g = startGroup(r.reasonStart);
+        startAll.counts[g]++; startAll.total++;
+        ys.counts[g]++; ys.total++;
+      }
+      if (r.shuffle !== null) { ys.shuffleKnown++; if (r.shuffle) ys.shuffleOn++; }
+    }
     if (noFilter && r.artist) {
       let ya = yearArtist.get(r.y);
       if (!ya) { ya = new Map(); yearArtist.set(r.y, ya); }
@@ -173,11 +186,12 @@ export function aggregate(records, opts) {
     if (r.trackId) {
       let t = trackMap.get(r.trackId);
       if (!t) {
-        t = { id: r.trackId, name: r.track, artist: r.artist, album: r.album, plays: 0, ms: 0 };
+        t = { id: r.trackId, name: r.track, artist: r.artist, album: r.album, plays: 0, ms: 0, done: 0 };
         trackMap.set(r.trackId, t);
       }
       if (t.plays === 0 && p) uniqueTracks++; // 初めて「再生」として数えられた曲
       t.plays += p; t.ms += r.ms;
+      if (p && r.reasonEnd === 'trackdone') t.done++; // 「最後まで聴いた曲」用：最後まで再生された回数
     }
     if (r.album) {
       // 同じ名前のアルバム（例「Greatest Hits」）を別物として扱うため、アーティスト名と組み合わせる
@@ -286,6 +300,13 @@ export function aggregate(records, opts) {
     ? trackPatterns(trackHist, from, to)
     : { comebacks: [], obsessions: [] };
 
+  // ---- 最後まで聴いた曲：COMPLETE_MIN_PLAYS 回以上聴いた曲を、最後まで再生された割合の高い順に（曲の絞り込み中は作らない） ----
+  const completions = trackFilter === null
+    ? topN([...trackMap.values()]
+        .filter(t => t.plays >= COMPLETE_MIN_PLAYS)
+        .map(t => ({ ...t, rate: t.done / t.plays })), 'rate', 10)
+    : [];
+
   // ---- 順位の移り変わり：この期間の上位10組の、年ごとの順位（21位以下は「圏外」= null） ----
   let artistYears = null;
   if (noFilter && hasData) {
@@ -341,6 +362,7 @@ export function aggregate(records, opts) {
     days: dayMap,  // 日付 → その日の再生時間（カレンダー用。期間・絞り込みに合わせたもの）
     comebacks,     // 再ブームした曲（上位10曲）
     obsessions,    // ハマった曲（上位10曲）
+    completions,   // 最後まで聴いた曲（上位10曲。rate = 最後まで再生した割合）
     artistYears,   // 絞り込み中は null
     yearTotals,   // 年 → 1年ぶんの合計（データ全体。絞り込みなし）
     heatmap: heat,
@@ -356,8 +378,39 @@ export function aggregate(records, opts) {
       platforms: [...platformMap.entries()]
         .map(([name, ms]) => ({ name, ms }))
         .sort((a, b) => b.ms - a.ms),
+      // 再生の始まり方：全体の内訳と、年ごとの内訳（古い年から順。その年のシャッフルの数つき）
+      // （全体のシャッフル率は上の shuffleOn / shuffleKnown を使う）
+      starts: {
+        counts: startAll.counts,
+        total: startAll.total,
+        years: [...startYear.entries()].sort((a, b) => a[0] - b[0]).map(([y, v]) => ({ y, ...v })),
+      },
     },
   };
+}
+
+// 「最後まで聴いた曲」の対象にする最低の再生回数（少ない回数だと 1回中1回 = 100% ばかりになるため）
+const COMPLETE_MIN_PLAYS = 10;
+
+/**
+ * 再生の始まり方（reason_start）を4つに分ける
+ * - self   自分で選んだ：曲を選んだ（clickrow）・再生ボタン（playbtn）
+ * - auto   自動で次の曲：前の曲が最後まで終わって、自動で次が流れた（trackdone）
+ * - button ボタン操作：次へ・戻るボタンで切り替えた（fwdbtn / backbtn）
+ * - other  その他：アプリを開いたとき（appload）・別の端末から（remote）など
+ */
+function startGroup(reason) {
+  switch (reason) {
+    case 'clickrow': case 'playbtn': return 'self';
+    case 'trackdone': return 'auto';
+    case 'fwdbtn': case 'backbtn': return 'button';
+    default: return 'other';
+  }
+}
+
+/** 再生の始まり方を数える入れ物 */
+function emptyStarts() {
+  return { counts: { self: 0, auto: 0, button: 0, other: 0 }, total: 0, shuffleKnown: 0, shuffleOn: 0 };
 }
 
 // 「再ブーム」：この日数以上あいだを空けて、また COMEBACK_MIN_PLAYS 回以上聴いた曲

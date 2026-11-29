@@ -126,6 +126,15 @@
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
       聴く時間帯
     </a>
+    <a href="#behavior-section" class="toc-link">
+      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+      聴き方のクセ
+    </a>
+    <!-- 「最後まで聴いた曲」は曲で絞り込み中は無いので、JS で隠す -->
+    <a href="#complete-section" id="toc-complete" class="toc-link">
+      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+      最後まで聴いた曲
+    </a>
   </nav>
 
   <!-- ===== データ未読み込み時の案内 ===== -->
@@ -389,12 +398,23 @@
     </section>
 
     <!-- 行動 -->
-    <section class="card">
+    <section class="card" id="behavior-section">
       <div class="section-head">
         <h2>聴き方のクセ</h2>
         <p class="section-note">楽曲のみで集計（プラットフォームは全種別）</p>
       </div>
       <div id="behavior-stats" class="behavior-stats"></div>
+      <!-- 再生の始まり方：自分で選んだ／自動で次の曲／ボタン操作／その他 の割合（中身は insights.js で作る） -->
+      <div class="start-block">
+        <h3 class="sub-head">再生の始まり方</h3>
+        <div id="start-bar" class="start-bar" role="img"></div>
+        <ul id="start-legend" class="start-legend"></ul>
+        <!-- 年ごとの推移（2年以上あるときだけ。JS で隠す） -->
+        <div id="start-years" class="start-years" hidden>
+          <h3 class="sub-head">年ごとの推移</h3>
+          <div class="chart-box"><canvas id="start-chart" role="img" aria-label="再生の始まり方の年ごとの割合"></canvas></div>
+        </div>
+      </div>
       <div class="two-col">
         <div>
           <h3 class="sub-head">再生が終わった理由</h3>
@@ -405,6 +425,15 @@
           <div class="chart-box" id="platform-box"><canvas id="platform-chart" role="img" aria-label="プラットフォーム別の再生時間"></canvas></div>
         </div>
       </div>
+    </section>
+
+    <!-- 最後まで聴いた曲：10回以上聴いた曲を、最後まで再生された割合の高い順に（曲で絞り込み中は隠す） -->
+    <section class="card" id="complete-section">
+      <div class="section-head">
+        <h2>最後まで聴いた曲</h2>
+        <p class="section-note" id="complete-note"></p>
+      </div>
+      <ol id="complete" class="ranking"></ol>
     </section>
 
     </div><!-- /.dash-main -->
