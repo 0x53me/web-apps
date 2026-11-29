@@ -573,10 +573,11 @@ function renderFilterChips() {
 let searchHits = [];   // 今、一覧に出している候補（上から順）
 let searchActive = -1; // ↑↓キーで選んでいる候補の番号（-1 = どれも選んでいない）
 
+// 候補を出す順番：アーティスト → 曲 → アルバム
 const SEARCH_GROUPS = [
   { key: 'artists', label: 'アーティスト' },
-  { key: 'albums', label: 'アルバム' },
   { key: 'tracks', label: '曲' },
+  { key: 'albums', label: 'アルバム' },
 ];
 
 function renderSearchResults() {
