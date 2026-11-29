@@ -364,8 +364,8 @@ export function renderSeasons(gridEl, tabsEl, seasons, o) {
     build: (col) => addList(col, '曲', s.tracks, {
       type: 'tracks', art: o.art,
       emptyText: '当てはまる曲はありません',
-      // 2行目：アーティストと、合計の何回中その季節が何回か
-      subText: (t) => [t.artist, `${fmtInt(t.totalPlays)}回中${fmtInt(t.plays)}回`].filter(Boolean).join(' · '),
+      // 2行目：アーティストと、その季節に聴いた年の数、合計の何回中その季節が何回か
+      subText: (t) => [t.artist, `${t.years}年`, `${fmtInt(t.totalPlays)}回中${fmtInt(t.plays)}回`].filter(Boolean).join(' · '),
       value: (t) => [`${Math.round(t.share * 100)}%`, ''],
     }),
   })), o.active);

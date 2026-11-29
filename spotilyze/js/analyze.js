@@ -205,10 +205,13 @@ export function aggregate(records, opts) {
         addCount(b.tracks, r.trackId, () => ({ id: r.trackId, name: r.track, artist: r.artist, album: r.album }), p, r.ms);
         if (r.artist) addCount(b.artists, r.artist, () => ({ name: r.artist, trackId: r.trackId }), p, r.ms);
         // 季節：聴いた月で分ける（回数だけ数える）
+        // あわせて「その季節に聴いた年」も覚える（12月は翌年の冬として数える。例：2023年12月〜2024年2月 = 2024年の冬）
         if (p) {
           let s = trackSeason.get(r.trackId);
-          if (!s) { s = [0, 0, 0, 0]; trackSeason.set(r.trackId, s); }
-          s[seasonOf(r.mo)]++;
+          if (!s) { s = { n: [0, 0, 0, 0], years: [new Set(), new Set(), new Set(), new Set()] }; trackSeason.set(r.trackId, s); }
+          const si = seasonOf(r.mo);
+          s.n[si]++;
+          s.years[si].add(r.mo === 12 ? r.y + 1 : r.y);
         }
       }
     }
@@ -336,15 +339,20 @@ export function aggregate(records, opts) {
       }))
     : null;
 
-  // ---- 季節の曲：合計 SEASON_MIN_PLAYS 回以上聴いた曲のうち、再生の半分以上がその季節に集まっている曲（季節ごとに上位5曲） ----
+  // ---- 季節の曲：合計 SEASON_MIN_PLAYS 回以上聴いた曲のうち、再生の半分以上がその季節に集まっていて、
+  //      しかも SEASON_MIN_YEARS 年以上その季節に聴いている曲（季節ごとに上位5曲）
+  //      （「たまたま夏に出会って夏だけたくさん聴いた曲」を外し、「毎年その季節になると聴く曲」だけ残すため） ----
   let seasons = null;
   if (trackFilter === null) {
     const lists = SEASONS.map(() => []);
-    for (const [id, counts] of trackSeason) {
+    for (const [id, sea] of trackSeason) {
       const t = trackMap.get(id);
       if (!t || t.plays < SEASON_MIN_PLAYS) continue;
-      counts.forEach((n, s) => {
-        if (n / t.plays >= SEASON_MIN_SHARE) lists[s].push({ ...t, plays: n, totalPlays: t.plays, share: n / t.plays });
+      sea.n.forEach((n, s) => {
+        const years = sea.years[s].size;
+        if (n / t.plays >= SEASON_MIN_SHARE && years >= SEASON_MIN_YEARS) {
+          lists[s].push({ ...t, plays: n, totalPlays: t.plays, share: n / t.plays, years });
+        }
       });
     }
     // ms はその曲の合計なので、同じ回数のときは「割合が高いほう」を上にする
@@ -507,6 +515,7 @@ export const SEASONS = [
 ];
 const SEASON_MIN_PLAYS = 5;
 const SEASON_MIN_SHARE = 0.5;
+const SEASON_MIN_YEARS = 2; // その季節に聴いた年の数（2年以上 =「毎年その季節に聴く」）
 /** 月（1〜12）→ SEASONS の何番目か */
 function seasonOf(mo) {
   if (mo >= 3 && mo <= 5) return 0;

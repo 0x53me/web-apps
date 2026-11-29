@@ -656,19 +656,41 @@ export function destroyCharts() {
  * @param {HTMLElement} cardEl
  * @param {object} focus  aggregate() の結果の artistFocus
  * @param {number|undefined} firstListen  そのアーティストを初めて聴いた日（全データ中）
+ * @param {{name: string, id: string|null}|undefined} firstTrack  そのアーティストでいちばん最初に聴いた曲（全データ中）
  */
-export function renderArtistCard(cardEl, focus, firstListen) {
+export function renderArtistCard(cardEl, focus, firstListen, firstTrack) {
+  const facts = [
+    ['この期間の順位', focus.rank ? `${fmtInt(focus.rank)} 位 / ${fmtInt(focus.totalArtists)} 組` : '—'],
+    ['総再生時間に占める割合', (focus.share * 100).toFixed(1) + '%'],
+    ['初めて聴いた日', firstListen ? fmtDate(firstListen) : '—'],
+  ];
+  if (firstTrack?.name) facts.push(['出会った曲', firstTrackValue(firstTrack), 'fact-track']);
   renderFocusCard(cardEl, {
     label: 'アーティストで絞り込み中',
     name: focus.name,
     artId: focus.trackId, // ジャケ写が ON なら、いちばん聴いた曲のジャケ写に差し替わる
     round: true,
-    facts: [
-      ['この期間の順位', focus.rank ? `${fmtInt(focus.rank)} 位 / ${fmtInt(focus.totalArtists)} 組` : '—'],
-      ['総再生時間に占める割合', (focus.share * 100).toFixed(1) + '%'],
-      ['初めて聴いた日', firstListen ? fmtDate(firstListen) : '—'],
-    ],
+    facts,
   });
+}
+
+/** 「出会った曲」の中身：小さなジャケ写 ＋ 曲名（押すとその曲で絞り込み。main.js がクリックを受け取る） */
+function firstTrackValue(t) {
+  const wrap = document.createElement('span');
+  wrap.className = 'fact-track-value';
+  wrap.append(artSlot(t.name, 'track', t.id));
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'rank-title';
+  btn.textContent = t.name; // 曲名はユーザー由来なので textContent
+  if (t.id) {
+    btn.dataset.trackId = t.id;
+    btn.title = 'この曲で絞り込む';
+  } else {
+    btn.disabled = true;
+  }
+  wrap.append(btn);
+  return wrap;
 }
 
 /**
@@ -726,10 +748,13 @@ function renderFocusCard(cardEl, c) {
   const facts = c.facts;
   const dl = document.createElement('dl');
   dl.className = 'artist-facts';
-  for (const [k, v] of facts) {
+  // [見出し, 値（文字 or 要素）, 行に付けるクラス（任意）]
+  for (const [k, v, cls] of facts) {
     const div = document.createElement('div');
+    if (cls) div.className = cls;
     const dt = document.createElement('dt'); dt.textContent = k;
-    const dd = document.createElement('dd'); dd.textContent = v;
+    const dd = document.createElement('dd');
+    if (typeof v === 'string') dd.textContent = v; else dd.append(v);
     div.append(dt, dd);
     dl.append(div);
   }

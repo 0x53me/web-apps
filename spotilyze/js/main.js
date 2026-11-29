@@ -755,6 +755,7 @@ el.seasonGrid.addEventListener('click', onRankClick);
 el.otdList.addEventListener('click', onRankClick);
 el.journey.addEventListener('click', onRankClick);
 el.compareLists.addEventListener('click', onRankClick);
+el.artistCard.addEventListener('click', onRankClick); // 見出しカードの「出会った曲」
 
 function onRankClick(e) {
   const btn = e.target.closest('[data-artist], [data-album], [data-track-id]');
@@ -1003,7 +1004,8 @@ function render() {
     const key = (res.albumFocus.artist || '') + '\u0000' + res.albumFocus.name;
     renderAlbumCard(el.artistCard, res.albumFocus, state.artists.albumFirstListen.get(key));
   } else if (res.artistFocus) {
-    renderArtistCard(el.artistCard, res.artistFocus, state.artists.firstListen.get(res.artistFocus.name));
+    const name = res.artistFocus.name;
+    renderArtistCard(el.artistCard, res.artistFocus, state.artists.firstListen.get(name), state.artists.firstTrack.get(name));
   }
   hydrateArtwork(el.artistCard);
 

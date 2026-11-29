@@ -667,6 +667,13 @@ button.chip-name {
 .artist-facts > div + div { border-top: 1px solid var(--border); }
 .artist-facts dt { font-size: 0.8rem; color: var(--muted); }
 .artist-facts dd { margin: 0; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 「出会った曲」：小さなジャケ写 ＋ 曲名（長い曲名は … で切る） */
+.artist-facts .fact-track { align-items: center; }
+.artist-facts .fact-track dt { flex-shrink: 0; }
+.artist-facts .fact-track dd { min-width: 0; }
+.fact-track-value { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fact-track-value .art { width: 28px; height: 28px; flex-shrink: 0; }
+.fact-track-value .rank-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.95rem; font-weight: 700; }
 
 /* サマリー：データ期間の1行 ＋ 4枚のカード（スマホ2列・PC4列） */
 .summary-grid {
@@ -1057,6 +1064,9 @@ button.rank-title {
   .artist-facts > div { display: block; padding: 12px 14px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); }
   .artist-facts > div + div { border-top: 1px solid var(--border); }
   .artist-facts dd { margin-top: 2px; font-size: 1.15rem; }
+  /* 「出会った曲」は曲名が長いので、3つの箱の下に横いっぱいで置く */
+  .artist-facts .fact-track { grid-column: 1 / -1; }
+  .artist-facts .fact-track dd { margin-top: 6px; }
   /* 広い画面では3等分せず、左から必要な幅だけで並べる */
   .toc { display: flex; flex-wrap: wrap; }
   .toc-link { padding: 6px 14px; }
