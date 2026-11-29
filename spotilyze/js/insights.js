@@ -281,6 +281,139 @@ export function renderStarts(barEl, legendEl, st) {
     .map(g => `${g.label} ${(st.counts[g.key] / st.total * 100).toFixed(1)}%`).join('、'));
 }
 
+// ---------- 時間帯ごとのトップ曲・季節の曲（4列。スマホではタブで1列ずつ） ----------
+
+/**
+ * 列を並べる共通部分。columns の順に列（.col）を作り、タブのボタンも作り直す
+ * @param {HTMLElement} gridEl  列を並べる要素
+ * @param {HTMLElement} tabsEl  スマホ用のタブ（.segmented）
+ * @param {{key: string, label: string, title: string, sub: string, build: (col: HTMLElement) => void}[]} columns
+ * @param {string} active  スマホで最初に見せる列の key
+ */
+function renderColumns(gridEl, tabsEl, columns, active) {
+  gridEl.replaceChildren();
+  tabsEl.replaceChildren();
+  for (const c of columns) {
+    const col = document.createElement('div');
+    col.className = 'col' + (c.key === active ? ' is-active' : '');
+    col.dataset.key = c.key;
+    const h = document.createElement('h3');
+    h.className = 'col-head';
+    h.textContent = c.title;
+    const sub = document.createElement('p');
+    sub.className = 'col-sub';
+    sub.textContent = c.sub;
+    col.append(h, sub);
+    c.build(col);
+    gridEl.append(col);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.value = c.key;
+    btn.setAttribute('aria-pressed', String(c.key === active));
+    btn.textContent = c.label;
+    tabsEl.append(btn);
+  }
+}
+
+/** スマホのタブで選んだ列だけを見せる（main.js から呼ぶ） */
+export function showColumn(gridEl, key) {
+  for (const col of gridEl.children) col.classList.toggle('is-active', col.dataset.key === key);
+}
+
+/** 小さな見出し＋コンパクトなランキングを列に足す */
+function addList(col, head, items, view) {
+  const h = document.createElement('h4');
+  h.className = 'col-list-head';
+  h.textContent = head;
+  const ol = document.createElement('ol');
+  ol.className = 'ranking ranking-compact';
+  renderRanking(ol, { [view.type]: items }, { metric: 'plays', count: items.length, compact: true, ...view });
+  col.append(h, ol);
+}
+
+/**
+ * 時間帯ごとのトップ曲（5曲）・アーティスト（3組）
+ * @param {object[]} bands  aggregate() の timeBands
+ * @param {{active: string, showArtists: boolean, art: boolean}} o
+ */
+export function renderTimeBands(gridEl, tabsEl, bands, o) {
+  const total = bands.reduce((s, b) => s + b.ms, 0);
+  renderColumns(gridEl, tabsEl, bands.map(b => ({
+    key: b.key,
+    label: b.label,
+    title: `${b.label}（${b.from}〜${b.to}時）`,
+    sub: `${fmtHoursMin(b.ms)}（${total ? Math.round(b.ms / total * 100) : 0}%）`,
+    build: (col) => {
+      addList(col, '曲', b.tracks, { type: 'tracks', art: o.art, emptyText: 'この時間帯の記録はありません' });
+      if (o.showArtists && b.artists.length) addList(col, 'アーティスト', b.artists, { type: 'artists', art: o.art });
+    },
+  })), o.active);
+}
+
+/**
+ * 季節の曲（季節ごとに5曲）
+ * @param {object[]} seasons  aggregate() の seasons
+ */
+export function renderSeasons(gridEl, tabsEl, seasons, o) {
+  renderColumns(gridEl, tabsEl, seasons.map(s => ({
+    key: s.key,
+    label: s.label,
+    title: s.label,
+    sub: s.months,
+    build: (col) => addList(col, '曲', s.tracks, {
+      type: 'tracks', art: o.art,
+      emptyText: '当てはまる曲はありません',
+      // 2行目：アーティストと、合計の何回中その季節が何回か
+      subText: (t) => [t.artist, `${fmtInt(t.totalPlays)}回中${fmtInt(t.plays)}回`].filter(Boolean).join(' · '),
+      value: (t) => [`${Math.round(t.share * 100)}%`, ''],
+    }),
+  })), o.active);
+}
+
+// ---------- ○年前の今日 ----------
+
+/**
+ * 年ごとに、その日に聴いた上位3曲と合計時間を出す（新しい年から順）
+ * @param {HTMLElement} listEl
+ * @param {Map<number, {ms: number, tracks: object[]}>} data  analyze.js の onThisDay() の結果
+ * @param {number[]} years  表示する年（その日付がデータの範囲内にある年。新しい順）
+ * @param {number} thisYear  今年（「○年前」の計算用）
+ */
+export function renderOnThisDay(listEl, data, years, thisYear, art) {
+  listEl.replaceChildren();
+  if (years.length === 0) {
+    const p = document.createElement('p');
+    p.className = 'section-note';
+    p.textContent = 'この日付はデータの範囲外です';
+    listEl.append(p);
+    return;
+  }
+  for (const y of years) {
+    const v = data.get(y);
+    const row = document.createElement('div');
+    row.className = 'otd-year' + (v ? '' : ' is-empty');
+    const head = document.createElement('div');
+    head.className = 'otd-head';
+    const ago = thisYear - y;
+    const title = document.createElement('h3');
+    title.className = 'col-head';
+    title.textContent = ago > 0 ? `${y}年（${ago}年前）` : `${y}年（今年）`;
+    const sub = document.createElement('span');
+    sub.className = 'col-sub';
+    sub.textContent = v ? fmtHoursMin(v.ms) : '記録なし';
+    head.append(title, sub);
+    row.append(head);
+    if (v && v.tracks.length) {
+      const ol = document.createElement('ol');
+      ol.className = 'ranking ranking-compact';
+      renderRanking(ol, { tracks: v.tracks }, { type: 'tracks', metric: 'plays', count: 3, art, compact: true });
+      row.append(ol);
+    }
+    listEl.append(row);
+  }
+}
+
 /** 終わりの日付：同じ年なら月日だけ（"04/03"）、年をまたぐなら年から */
 function fmtShort(start, end) {
   const s = fmtDate(end);

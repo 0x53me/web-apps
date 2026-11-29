@@ -851,6 +851,33 @@ button.rank-title {
 .start-val strong { font-size: 1rem; }
 .start-val small { font-size: 0.75rem; color: var(--muted); }
 .start-legend .section-note { grid-column: 1 / -1; }
+/* 時間帯ごとのトップ曲・季節の曲：列を並べる（広さに応じて 4列 / 2列）。スマホはタブで1列ずつ */
+.col-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px 28px; margin-top: 12px; }
+@media (min-width: 1280px) { .col-grid { grid-template-columns: repeat(4, 1fr); gap: 16px 20px; } }
+.col { min-width: 0; }
+.col .ranking .empty, .otd-year .ranking .empty { font-size: 0.85rem; }
+.col-head { margin: 0; font-size: 0.95rem; font-weight: 600; }
+.col-sub { margin: 2px 0 8px; font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.col-list-head { margin: 10px 0 2px; font-size: 0.75rem; font-weight: 500; color: var(--muted); }
+.col-tabs { display: none; }
+@media (max-width: 719.98px) {
+  .col-tabs { display: inline-flex; }
+  .col-grid { grid-template-columns: 1fr; }
+  .col-grid > .col:not(.is-active) { display: none; }
+  .col-head { display: none; } /* タブに名前が出ているので、見出しは隠して「時間・割合」だけ出す */
+}
+
+/* ○年前の今日：年ごとの行 */
+.otd-label { min-width: 6em; }
+.otd-note { margin-bottom: 8px; }
+.otd-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 28px; }
+.otd-year { padding: 10px 0; border-top: 1px solid var(--border); min-width: 0; }
+.otd-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.otd-head .col-sub { margin: 0; }
+.otd-year.is-empty .col-head { color: var(--muted); font-weight: 500; }
+#otd-today { margin-left: 4px; }
+#otd-today[hidden] { display: none; }
+
 .start-years { margin-top: 20px; }
 .start-years[hidden] { display: none; }
 .stat-inner { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }

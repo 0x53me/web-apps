@@ -7,14 +7,14 @@
 
 import { parseFiles } from './parser.js';
 import { aggregate, dateBounds, dateToInput, inputToDate, artistIndex, unifyTrackIds, searchIndex, searchItems,
-  comparePeriods, daysBetween, addDays } from './analyze.js';
+  comparePeriods, daysBetween, addDays, onThisDay } from './analyze.js';
 import {
   renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap, renderArtistCard, renderAlbumCard, renderTrackCard,
   renderBehaviorStats, renderHBar, renderBump, renderStartYears, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
 } from './charts.js';
 import {
   calendarYears, renderCalendar, scrollCalendarToLatest, renderBumpTable, renderObsessions, renderComebacks,
-  renderCompletions, renderStarts, START_GROUPS,
+  renderCompletions, renderStarts, START_GROUPS, renderTimeBands, renderSeasons, showColumn, renderOnThisDay,
 } from './insights.js';
 import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
 import { buildShareData, renderShareImage } from './share.js';
@@ -55,6 +55,9 @@ const state = {
   timelineUnit: 'monthly',
   timelineMetric: 'time', // 推移グラフの指標：time / plays / newTracks / artists
   calendarYear: null,     // カレンダーで表示中の年（null = 期間内でいちばん新しい年）
+  band: null,             // スマホで開いている時間帯のタブ（null = いちばん聴いている時間帯）
+  season: null,           // スマホで開いている季節のタブ（null = 今の季節）
+  otdMd: null,            // 「○年前の今日」で表示中の月日（1129 のような数値。null = 今日）
   // 期間の比較：A・B それぞれ { from, to }（20240101 形式。null = まだ決めていない → 読み込み時に決める）
   compare: { a: null, b: null, type: 'artists' },
 };
@@ -118,6 +121,19 @@ const el = {
   startLegend: $('start-legend'),
   startYears: $('start-years'),
   startChart: $('start-chart'),
+  bandSection: $('band-section'),
+  bandTabs: $('band-tabs'),
+  bandGrid: $('band-grid'),
+  tocBand: $('toc-band'),
+  seasonSection: $('season-section'),
+  seasonTabs: $('season-tabs'),
+  seasonGrid: $('season-grid'),
+  tocSeason: $('toc-season'),
+  otdList: $('otd-list'),
+  otdLabel: $('otd-label'),
+  otdPrev: $('otd-prev'),
+  otdNext: $('otd-next'),
+  otdToday: $('otd-today'),
   controls: $('controls'),
   menuBtn: $('menu-btn'),
   menuDot: $('menu-dot'),
@@ -720,6 +736,9 @@ el.bumpTable.addEventListener('click', onRankClick);
 el.obsession.addEventListener('click', onRankClick);
 el.comeback.addEventListener('click', onRankClick);
 el.complete.addEventListener('click', onRankClick);
+el.bandGrid.addEventListener('click', onRankClick);
+el.seasonGrid.addEventListener('click', onRankClick);
+el.otdList.addEventListener('click', onRankClick);
 el.compareLists.addEventListener('click', onRankClick);
 
 function onRankClick(e) {
@@ -832,6 +851,28 @@ setupSegmented(el.rankMetric, (v) => { state.rank.metric = v; drawRanking(); });
 el.rankCount.addEventListener('change', () => { state.rank.count = Number(el.rankCount.value); drawRanking(); });
 setupSegmented(el.timelineUnit, (v) => { state.timelineUnit = v; drawTimeline(); });
 setupSegmented(el.timelineMetric, (v) => { state.timelineMetric = v; drawTimeline(); });
+
+// 時間帯・季節のタブ（スマホだけ表示）：選んだ列だけ見せる（ボタンは描くたびに作り直すが、外側の要素で受け取るので大丈夫）
+setupSegmented(el.bandTabs, (v) => { state.band = v; showColumn(el.bandGrid, v); });
+setupSegmented(el.seasonTabs, (v) => { state.season = v; showColumn(el.seasonGrid, v); });
+
+// 「○年前の今日」の「‹ ›」：1日ずつ前後に動かす。「今日」で今日に戻る
+el.otdPrev.addEventListener('click', () => moveOtd(-1));
+el.otdNext.addEventListener('click', () => moveOtd(+1));
+el.otdToday.addEventListener('click', () => { state.otdMd = null; drawOnThisDay(); });
+function moveOtd(step) {
+  // うるう年（2024年）の中で動かすと、2月29日も通れる。年をまたいだら月日だけ取り出す
+  state.otdMd = addDays(2024 * 10000 + currentOtdMd(), step) % 10000;
+  drawOnThisDay();
+}
+/** 今日の月日（1129 のような数値） */
+function todayMd() {
+  const d = new Date();
+  return (d.getMonth() + 1) * 100 + d.getDate();
+}
+function currentOtdMd() {
+  return state.otdMd ?? todayMd();
+}
 
 // カレンダーの「‹ ›」：表示する年を1年ずつ切り替える（再集計しない）
 el.calPrev.addEventListener('click', () => moveCalendarYear(-1));
@@ -988,6 +1029,34 @@ function render() {
     hydrateArtwork(el.complete);
   }
 
+  // 時間帯ごとのトップ曲：曲で絞り込み中は隠す。アーティストかアルバムで絞り込み中は、アーティストの一覧は1組だけなので出さない
+  el.bandSection.hidden = !res.timeBands;
+  el.tocBand.hidden = el.bandSection.hidden;
+  if (res.timeBands) {
+    // スマホで最初に開くタブ：まだ選んでいなければ、いちばん聴いている時間帯
+    const busiest = res.timeBands.reduce((a, b) => (b.ms > a.ms ? b : a)).key;
+    renderTimeBands(el.bandGrid, el.bandTabs, res.timeBands, {
+      active: state.band ?? busiest,
+      showArtists: state.artist === null && state.album === null,
+      art: isArtworkEnabled(),
+    });
+    hydrateArtwork(el.bandGrid);
+  }
+
+  // 季節の曲：曲で絞り込み中と、データが1年未満のとき（季節の差が出ない）は隠す
+  const s = res.summary;
+  const spanDays = s.firstDate !== null ? daysBetween(s.firstDate, s.lastDate) : 0;
+  el.seasonSection.hidden = !res.seasons || spanDays < 365;
+  el.tocSeason.hidden = el.seasonSection.hidden;
+  if (!el.seasonSection.hidden) {
+    const m = new Date().getMonth() + 1; // 最初に開くタブは今の季節
+    const nowSeason = m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
+    renderSeasons(el.seasonGrid, el.seasonTabs, res.seasons, { active: state.season ?? nowSeason, art: isArtworkEnabled() });
+    hydrateArtwork(el.seasonGrid);
+  }
+
+  drawOnThisDay();
+
   // 再生の始まり方：内訳の帯と、2年以上あるときは年ごとの推移
   const starts = res.behavior.starts;
   renderStarts(el.startBar, el.startLegend, starts);
@@ -1039,6 +1108,32 @@ function drawCalendar() {
   };
   renderCalendar(el.calendar, el.calStats, res.days, y, span);
   scrollCalendarToLatest(el.calScroll, el.calendar);
+}
+
+/** 「○年前の今日」を描く（期間に関係なくデータ全体から探す。絞り込みには合わせる） */
+function drawOnThisDay() {
+  if (!state.result) return;
+  const md = currentOtdMd();
+  const m = Math.floor(md / 100), d = md % 100;
+  el.otdLabel.textContent = `${m}月${d}日`;
+  el.otdToday.hidden = md === todayMd();
+  const data = onThisDay(state.records, {
+    thresholdMs: state.thresholdSec * 1000,
+    artist: state.artist,
+    album: state.album,
+    trackId: state.track?.id ?? null,
+  }, md);
+  // 出す年：その日付がデータの範囲（最初の日〜最後の日）に入る年だけ。新しい年から順
+  // （2月29日は、うるう年にしか無いので、その年だけ）
+  const { min, max } = state.bounds;
+  const years = [];
+  for (let y = Math.floor(max / 10000); y >= Math.floor(min / 10000); y--) {
+    const date = y * 10000 + md;
+    const real = new Date(Date.UTC(y, m - 1, d)).getUTCDate() === d;
+    if (real && date >= min && date <= max) years.push(y);
+  }
+  renderOnThisDay(el.otdList, data, years, new Date().getFullYear(), isArtworkEnabled());
+  hydrateArtwork(el.otdList);
 }
 
 /** 期間がちょうど1年（その年の 1/1〜12/31）なら、その年。そうでなければ null */

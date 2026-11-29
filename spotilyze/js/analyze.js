@@ -93,6 +93,11 @@ export function aggregate(records, opts) {
   const startAll = emptyStarts();
   const startYear = new Map();   // 年 → emptyStarts() と同じ形（＋その年のシャッフル率用の数）
 
+  // ---- 時間帯ごとのトップ曲：時間帯 → { ms, tracks: Map, artists: Map }（曲の絞り込み中は数えない） ----
+  const bands = TIME_BANDS.map(() => ({ ms: 0, tracks: new Map(), artists: new Map() }));
+  // ---- 季節の曲：曲ID → 季節ごとの再生回数 [春, 夏, 秋, 冬]（曲の絞り込み中は数えない） ----
+  const trackSeason = new Map();
+
   for (const r of records) {
     const counted = r.ms >= thresholdMs; // しきい値以上なら「1再生」
     const p = counted ? 1 : 0;
@@ -192,6 +197,20 @@ export function aggregate(records, opts) {
       if (t.plays === 0 && p) uniqueTracks++; // 初めて「再生」として数えられた曲
       t.plays += p; t.ms += r.ms;
       if (p && r.reasonEnd === 'trackdone') t.done++; // 「最後まで聴いた曲」用：最後まで再生された回数
+
+      if (trackFilter === null) {
+        // 時間帯：聴き始めた時刻（ヒートマップと同じ）で分ける
+        const b = bands[bandOf(r.hour)];
+        b.ms += r.ms;
+        addCount(b.tracks, r.trackId, () => ({ id: r.trackId, name: r.track, artist: r.artist, album: r.album }), p, r.ms);
+        if (r.artist) addCount(b.artists, r.artist, () => ({ name: r.artist, trackId: r.trackId }), p, r.ms);
+        // 季節：聴いた月で分ける（回数だけ数える）
+        if (p) {
+          let s = trackSeason.get(r.trackId);
+          if (!s) { s = [0, 0, 0, 0]; trackSeason.set(r.trackId, s); }
+          s[seasonOf(r.mo)]++;
+        }
+      }
     }
     if (r.album) {
       // 同じ名前のアルバム（例「Greatest Hits」）を別物として扱うため、アーティスト名と組み合わせる
@@ -307,6 +326,34 @@ export function aggregate(records, opts) {
         .map(t => ({ ...t, rate: t.done / t.plays })), 'rate', 10)
     : [];
 
+  // ---- 時間帯ごとのトップ曲（上位5曲・上位3組） ----
+  const timeBands = trackFilter === null
+    ? TIME_BANDS.map((tb, i) => ({
+        ...tb,
+        ms: bands[i].ms,
+        tracks: topN([...bands[i].tracks.values()], 'plays', 5),
+        artists: topN([...bands[i].artists.values()], 'plays', 3),
+      }))
+    : null;
+
+  // ---- 季節の曲：合計 SEASON_MIN_PLAYS 回以上聴いた曲のうち、再生の半分以上がその季節に集まっている曲（季節ごとに上位5曲） ----
+  let seasons = null;
+  if (trackFilter === null) {
+    const lists = SEASONS.map(() => []);
+    for (const [id, counts] of trackSeason) {
+      const t = trackMap.get(id);
+      if (!t || t.plays < SEASON_MIN_PLAYS) continue;
+      counts.forEach((n, s) => {
+        if (n / t.plays >= SEASON_MIN_SHARE) lists[s].push({ ...t, plays: n, totalPlays: t.plays, share: n / t.plays });
+      });
+    }
+    // ms はその曲の合計なので、同じ回数のときは「割合が高いほう」を上にする
+    seasons = SEASONS.map((se, s) => ({
+      ...se,
+      tracks: lists[s].sort((a, b) => (b.plays - a.plays) || (b.share - a.share)).slice(0, 5),
+    }));
+  }
+
   // ---- 順位の移り変わり：この期間の上位10組の、年ごとの順位（21位以下は「圏外」= null） ----
   let artistYears = null;
   if (noFilter && hasData) {
@@ -363,6 +410,8 @@ export function aggregate(records, opts) {
     comebacks,     // 再ブームした曲（上位10曲）
     obsessions,    // ハマった曲（上位10曲）
     completions,   // 最後まで聴いた曲（上位10曲。rate = 最後まで再生した割合）
+    timeBands,     // 時間帯ごとのトップ曲・アーティスト（曲の絞り込み中は null）
+    seasons,       // 季節の曲（曲の絞り込み中は null）
     artistYears,   // 絞り込み中は null
     yearTotals,   // 年 → 1年ぶんの合計（データ全体。絞り込みなし）
     heatmap: heat,
@@ -391,6 +440,73 @@ export function aggregate(records, opts) {
 
 // 「最後まで聴いた曲」の対象にする最低の再生回数（少ない回数だと 1回中1回 = 100% ばかりになるため）
 const COMPLETE_MIN_PLAYS = 10;
+
+// 時間帯の区切り（聴き始めた時刻。from 時 〜 to 時の手前まで。深夜は日付をまたぐ）
+export const TIME_BANDS = [
+  { key: 'morning', label: '朝',   from: 5,  to: 10 },
+  { key: 'day',     label: '昼',   from: 10, to: 17 },
+  { key: 'evening', label: '夜',   from: 17, to: 23 },
+  { key: 'night',   label: '深夜', from: 23, to: 5 },
+];
+/** 時（0〜23）→ TIME_BANDS の何番目か */
+function bandOf(hour) {
+  if (hour >= 5 && hour < 10) return 0;
+  if (hour >= 10 && hour < 17) return 1;
+  if (hour >= 17 && hour < 23) return 2;
+  return 3;
+}
+
+// 季節（月で分ける）。「季節の曲」は合計5回以上・再生の半分以上がその季節の曲
+export const SEASONS = [
+  { key: 'spring', label: '春', months: '3〜5月' },
+  { key: 'summer', label: '夏', months: '6〜8月' },
+  { key: 'autumn', label: '秋', months: '9〜11月' },
+  { key: 'winter', label: '冬', months: '12〜2月' },
+];
+const SEASON_MIN_PLAYS = 5;
+const SEASON_MIN_SHARE = 0.5;
+/** 月（1〜12）→ SEASONS の何番目か */
+function seasonOf(mo) {
+  if (mo >= 3 && mo <= 5) return 0;
+  if (mo >= 6 && mo <= 8) return 1;
+  if (mo >= 9 && mo <= 11) return 2;
+  return 3;
+}
+
+/** Map の中の { plays, ms } に1件足す（まだ無ければ make() で作る） */
+function addCount(map, key, make, p, ms) {
+  let v = map.get(key);
+  if (!v) { v = { ...make(), plays: 0, ms: 0 }; map.set(key, v); }
+  v.plays += p; v.ms += ms;
+}
+
+/**
+ * ○年前の今日：ある月日（例：11月29日）に、年ごとに何を聴いていたか（期間に関係なくデータ全体から探す）
+ * アーティスト・アルバム・曲の絞り込みと「1再生」のしきい値はダッシュボードと同じものを使う。
+ * @param {{thresholdMs: number, artist: string|null, album: object|null, trackId: string|null}} opts
+ * @param {number} md  月日（1129 のような数値）
+ * @returns {Map<number, {ms: number, tracks: object[]}>}  年 → その日の合計時間と上位3曲（聴いていない年は入らない）
+ */
+export function onThisDay(records, opts, md) {
+  const artistFilter = opts.artist ?? null, albumFilter = opts.album ?? null, trackFilter = opts.trackId ?? null;
+  const years = new Map(); // 年 → { ms, tracks: Map }
+  for (const r of records) {
+    if (r.date % 10000 !== md || r.kind === 'other') continue;
+    if (artistFilter !== null && (r.kind !== 'music' || r.artist !== artistFilter)) continue;
+    if (albumFilter !== null && (r.kind !== 'music' || r.album !== albumFilter.name || r.artist !== albumFilter.artist)) continue;
+    if (trackFilter !== null && r.trackId !== trackFilter) continue;
+    let y = years.get(r.y);
+    if (!y) { y = { ms: 0, tracks: new Map() }; years.set(r.y, y); }
+    y.ms += r.ms;
+    if (r.kind === 'music' && r.trackId) {
+      addCount(y.tracks, r.trackId, () => ({ id: r.trackId, name: r.track, artist: r.artist, album: r.album }),
+        r.ms >= opts.thresholdMs ? 1 : 0, r.ms);
+    }
+  }
+  const out = new Map();
+  for (const [yr, v] of years) out.set(yr, { ms: v.ms, tracks: topN([...v.tracks.values()], 'plays', 3) });
+  return out;
+}
 
 /**
  * 再生の始まり方（reason_start）を4つに分ける
