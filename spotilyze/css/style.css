@@ -922,6 +922,35 @@ button.rank-title {
 .bump-key.is-dashed + .rank-title { text-decoration: underline dashed var(--key); text-underline-offset: 4px; }
 
 
+/* ---------- 期間の比較 ---------- */
+.compare-pickers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 16px; }
+.compare-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 0.88rem; }
+.compare-picker select, .compare-picker input {
+  font: inherit; font-size: 0.9rem; min-height: 36px; padding: 4px 10px;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface); color: var(--text); font-variant-numeric: tabular-nums;
+}
+.compare-vs { color: var(--muted); font-size: 0.88rem; }
+/* A・B の目印（小さな四角の文字）。A は灰色、B はアクセントの緑 */
+.compare-tag {
+  display: inline-grid; place-items: center;
+  width: 20px; height: 20px; margin-right: 6px; flex: none;
+  border-radius: 4px; font-size: 0.75rem; font-weight: 700; vertical-align: -4px;
+  background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text);
+}
+.compare-tag-b { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.compare-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.compare-table th, .compare-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.compare-table thead th { font-weight: 600; color: var(--muted); font-size: 0.8rem; white-space: normal; vertical-align: bottom; } /* 日付を指定した長い期間名は折り返す */
+@media (max-width: 719.98px) { .compare-table th, .compare-table td { padding: 8px 4px; font-size: 0.82rem; } }
+.compare-table th[scope="row"] { text-align: left; font-weight: 500; color: var(--muted); }
+.compare-table td { font-weight: 600; }
+.compare-change { color: var(--muted); }
+.compare-change.is-up { color: var(--accent-ink); }
+.compare-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 32px; margin-top: 20px; }
+.compare-lists[hidden] { display: none; }
+.compare-col .sub-head { display: flex; align-items: center; }
+
 /* =============================================================
    画面が広いとき（タブレット・PC）の調整
    ============================================================= */

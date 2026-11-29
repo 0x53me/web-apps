@@ -14,6 +14,7 @@ Spotify の拡張ストリーミング履歴(`Streaming_History_*.json`)をブ�
 - `js/charts.js`: 描画(サマリー・ランキング・Chart.js・ヒートマップ)
 - `js/insights.js`: 「聴いた日」カレンダー（連続日数つき）・「順位の移り変わり」の表・「ハマった曲」・「再ブーム」（判定は analyze.js の `trackPatterns()`）
 - `js/yearly.js`: 「○年のまとめ」カード(期間がちょうど1年 かつ 絞り込みなし のときだけ表示)
+- `js/compare.js`: 「期間の比較」（集計は analyze.js の `comparePeriods()`。期間 A・B は `state.compare` に持ち、上の「期間」とは別。絞り込み・しきい値は共通）
 - `js/artwork.js`: ジャケ写取得(Spotify oEmbed)。**唯一の外部通信**
 - `js/share.js`: 共有用まとめ画像(Canvas 1080×1920)
 - `sample/sample.json`: 架空のダミーデータ(曲IDも架空なので oEmbed の CORS エラーがコンソールに出るのは正常)
@@ -35,4 +36,4 @@ Spotify の拡張ストリーミング履歴(`Streaming_History_*.json`)をブ�
 - 返答・コードのコメントは日本語。ユーザーはWeb開発初心者なので、変更内容と確認方法をわかりやすく説明する
 - 仕様があいまいな点は勝手に決めず、おすすめ案を添えて質問する
 - 区切りごとに commit & push(メッセージは `spotilyze: 〜` の形式)
-- 残っているアイデア: IndexedDB での保存(保留中・初期ON/OFFなど未決定)、Web Worker 化、ライトモードのグラフ用に濃い緑
+- 残っているアイデア（未着手）: CSV 書き出し（J）、 IndexedDB での保存(保留中・初期ON/OFFなど未決定)、Web Worker 化、ライトモードのグラフ用に濃い緑

@@ -100,6 +100,10 @@
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>
       推移
     </a>
+    <a href="#compare-section" class="toc-link">
+      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M17 4v16M3 8l4-4 4 4M13 16l4 4 4-4"/></svg>
+      期間の比較
+    </a>
     <!-- 「順位の移り変わり」は絞り込み中・1年分しかないときは無いので、JS で隠す -->
     <a href="#bump-section" id="toc-bump" class="toc-link" hidden>
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>
@@ -275,6 +279,46 @@
       <p id="timeline-note" class="section-note timeline-note"></p>
       <!-- Chart.js は親要素の大きさに合わせて描くので、高さを決めた箱で包む -->
       <div class="chart-box"><canvas id="timeline-chart" aria-label="推移グラフ" role="img"></canvas></div>
+    </section>
+
+    <!-- 期間の比較：ここで選んだ2つの期間（A・B）を並べる。上の「期間」とは別に選べる。中身は compare.js で作る -->
+    <section class="card" id="compare-section">
+      <div class="section-head">
+        <h2>期間の比較</h2>
+        <div class="toolbar">
+          <!-- アーティストで絞り込み中は1組しかないので、「アーティスト」は JS で隠す -->
+          <div class="segmented" id="compare-type" role="group" aria-label="比べるランキング">
+            <button type="button" data-value="artists" aria-pressed="true">アーティスト</button>
+            <button type="button" data-value="tracks" aria-pressed="false">曲</button>
+          </div>
+        </div>
+      </div>
+      <p class="section-note">上の「期間」とは別に、ここで選んだ2つの期間を比べます（絞り込み・「1再生」の秒数は上と同じ）</p>
+      <div class="compare-pickers">
+        <div class="compare-picker">
+          <span class="compare-tag compare-tag-a" aria-hidden="true">A</span>
+          <select id="compare-a-year" aria-label="期間A"></select>
+          <span class="control-input" id="compare-a-dates" hidden>
+            <input id="compare-a-from" type="date" aria-label="期間Aの開始日">
+            〜
+            <input id="compare-a-to" type="date" aria-label="期間Aの終了日">
+          </span>
+        </div>
+        <span class="compare-vs" aria-hidden="true">と</span>
+        <div class="compare-picker">
+          <span class="compare-tag compare-tag-b" aria-hidden="true">B</span>
+          <select id="compare-b-year" aria-label="期間B"></select>
+          <span class="control-input" id="compare-b-dates" hidden>
+            <input id="compare-b-from" type="date" aria-label="期間Bの開始日">
+            〜
+            <input id="compare-b-to" type="date" aria-label="期間Bの終了日">
+          </span>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table id="compare-table" class="compare-table"></table>
+      </div>
+      <div id="compare-lists" class="compare-lists"></div>
     </section>
 
     <!-- 順位の移り変わり：上位5組のアーティストの、年ごとの順位（絞り込み中・1年分しかないときは隠す） -->

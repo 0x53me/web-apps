@@ -6,7 +6,8 @@
 // =============================================================
 
 import { parseFiles } from './parser.js';
-import { aggregate, dateBounds, dateToInput, inputToDate, artistIndex, unifyTrackIds, searchIndex, searchItems } from './analyze.js';
+import { aggregate, dateBounds, dateToInput, inputToDate, artistIndex, unifyTrackIds, searchIndex, searchItems,
+  comparePeriods, daysBetween, addDays } from './analyze.js';
 import {
   renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap, renderArtistCard, renderAlbumCard, renderTrackCard,
   renderBehaviorStats, renderHBar, renderBump, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
@@ -17,6 +18,7 @@ import {
 import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
 import { buildShareData, renderShareImage } from './share.js';
 import { renderYearCard } from './yearly.js';
+import { renderCompareTable, renderCompareLists } from './compare.js';
 
 // Chart.js 全体の見た目をページの色に合わせる
 applyChartTheme();
@@ -52,6 +54,8 @@ const state = {
   timelineUnit: 'monthly',
   timelineMetric: 'time', // 推移グラフの指標：time / plays / newTracks / artists
   calendarYear: null,     // カレンダーで表示中の年（null = 期間内でいちばん新しい年）
+  // 期間の比較：A・B それぞれ { from, to }（20240101 形式。null = まだ決めていない → 読み込み時に決める）
+  compare: { a: null, b: null, type: 'artists' },
 };
 
 // ---------- 画面の要素 ----------
@@ -125,6 +129,13 @@ const el = {
   calYear: $('cal-year'),
   calPrev: $('cal-prev'),
   calNext: $('cal-next'),
+  compareType: $('compare-type'),
+  compareTable: $('compare-table'),
+  compareLists: $('compare-lists'),
+  // 期間A・B の選択欄（年のセレクト・日付を指定するときの2つの入力欄）
+  comparePick: Object.fromEntries(['a', 'b'].map(k => [k, {
+    year: $(`compare-${k}-year`), dates: $(`compare-${k}-dates`), from: $(`compare-${k}-from`), to: $(`compare-${k}-to`),
+  }])),
 };
 
 // ---------- ファイルの受け取り ----------
@@ -173,6 +184,7 @@ el.resetBtn.addEventListener('click', () => {
   state.album = null;
   state.track = null;
   state.calendarYear = null;
+  state.compare.a = state.compare.b = null;
   state.search = null;
   el.searchInput.value = '';
   closeSearch();
@@ -223,6 +235,7 @@ async function handleFiles(files) {
 
   if (state.records.length > 0) {
     setupPeriodOptions();
+    setupCompareOptions();
     setupArtistOptions();
     const firstLoad = state.result === null;
     showDashboard(true);
@@ -314,6 +327,103 @@ for (const input of [el.periodFrom, el.periodTo]) {
     syncPeriodInputs();
     update();
   });
+}
+
+// ---------- 期間の比較 ----------
+
+/** データを読み込んだあと、A・B の年の選択肢を作り、まだ決めていなければ最初の期間を決める */
+function setupCompareOptions() {
+  const { min, max, years } = state.bounds; // years は新しい順
+  for (const pick of Object.values(el.comparePick)) {
+    const opts = years.map(y => new Option(`${y}年`, String(y)));
+    opts.push(new Option('日付を指定', 'custom'));
+    pick.year.replaceChildren(...opts);
+    for (const input of [pick.from, pick.to]) { input.min = dateToInput(min); input.max = dateToInput(max); }
+  }
+  if (state.compare.a === null) {
+    const yearRange = (y) => ({ from: y * 10000 + 101, to: y * 10000 + 1231 });
+    if (years.length >= 2) {
+      // 最初は「去年（データの中で2番目に新しい年）と 今年（いちばん新しい年）」を比べる
+      state.compare.a = yearRange(years[1]);
+      state.compare.b = yearRange(years[0]);
+    } else {
+      // 1年ぶんしか無いときは、データの期間を前半・後半に分ける
+      const days = daysBetween(min, max);
+      const mid = addDays(min, Math.floor(days / 2) - 1);
+      state.compare.a = { from: min, to: mid };
+      state.compare.b = { from: addDays(mid, 1), to: max };
+    }
+  }
+  syncComparePicker('a');
+  syncComparePicker('b');
+}
+
+/** state.compare の期間を、選択欄の見た目に反映する（ちょうど1年ならその年、そうでなければ「日付を指定」） */
+function syncComparePicker(side) {
+  const pick = el.comparePick[side];
+  const { from, to } = state.compare[side];
+  const y = Math.floor(from / 10000);
+  const isYear = from === y * 10000 + 101 && to === y * 10000 + 1231 && state.bounds.years.includes(y);
+  pick.year.value = isYear ? String(y) : 'custom';
+  pick.dates.hidden = isYear;
+  pick.from.value = dateToInput(from);
+  pick.to.value = dateToInput(to);
+}
+
+for (const side of ['a', 'b']) {
+  const pick = el.comparePick[side];
+  pick.year.addEventListener('change', () => {
+    const v = pick.year.value;
+    if (v === 'custom') {
+      pick.dates.hidden = false; // 期間は今のまま、日付の入力欄を出すだけ
+      return;
+    }
+    state.compare[side] = { from: Number(v) * 10000 + 101, to: Number(v) * 10000 + 1231 };
+    syncComparePicker(side);
+    drawCompare();
+  });
+  for (const input of [pick.from, pick.to]) {
+    input.addEventListener('change', () => {
+      let from = inputToDate(pick.from.value), to = inputToDate(pick.to.value);
+      if (from === null || to === null) return; // 入力途中
+      if (from > to) [from, to] = [to, from];
+      state.compare[side] = { from, to };
+      pick.from.value = dateToInput(from);
+      pick.to.value = dateToInput(to);
+      drawCompare();
+    });
+  }
+}
+setupSegmented(el.compareType, (v) => { state.compare.type = v; drawCompare(); });
+
+/** 期間の比較を集計して描く（ダッシュボードの絞り込み・しきい値に合わせる。上の「期間」は使わない） */
+function drawCompare() {
+  const { a, b } = state.compare;
+  if (!state.result || a === null) return;
+  const sides = comparePeriods(state.records, {
+    thresholdMs: state.thresholdSec * 1000,
+    artist: state.artist,
+    album: state.album,
+    trackId: state.track?.id ?? null,
+  }, a, b);
+  // 「1日あたり」の日数は、データがある範囲に縮めて数える（データが始まる前の日まで数えると少なく出てしまうため）
+  const days = [a, b].map(r => {
+    const f = Math.max(r.from, state.bounds.min), t = Math.min(r.to, state.bounds.max);
+    return f <= t ? daysBetween(f, t) : 1;
+  });
+  const oneArtist = state.artist !== null || state.album !== null;
+  renderCompareTable(el.compareTable, sides, { showArtists: !oneArtist, days });
+
+  // アーティストで絞り込み中は「アーティスト」のランキングは1組だけなので、ボタンを隠して「曲」にする
+  const artistsBtn = el.compareType.querySelector('[data-value="artists"]');
+  artistsBtn.hidden = oneArtist;
+  if (oneArtist && state.compare.type === 'artists') el.compareType.querySelector('[data-value="tracks"]').click(); // click で drawCompare がもう一度呼ばれる
+  // 曲で絞り込み中はランキングは要らない（1曲だけ）ので、表だけ出す
+  el.compareType.hidden = state.track !== null;
+  el.compareLists.hidden = state.track !== null;
+  if (state.track !== null) return;
+  renderCompareLists(el.compareLists, sides, state.compare.type, isArtworkEnabled());
+  hydrateArtwork(el.compareLists);
 }
 
 // ---------- アーティスト絞り込み ----------
@@ -584,6 +694,7 @@ el.yearCard.addEventListener('click', onRankClick);
 el.bumpTable.addEventListener('click', onRankClick);
 el.obsession.addEventListener('click', onRankClick);
 el.comeback.addEventListener('click', onRankClick);
+el.compareLists.addEventListener('click', onRankClick);
 
 function onRankClick(e) {
   const btn = e.target.closest('[data-artist], [data-album], [data-track-id]');
@@ -829,6 +940,7 @@ function render() {
   el.tocRanking.hidden = el.rankingSection.hidden; // 目次の「ランキング」も一緒に隠す
   drawRanking();
   drawTimeline();
+  drawCompare();
   renderHeatmap(el.heatmap, el.heatmapPeak, res.heatmap);
   renderBehaviorStats(el.behaviorStats, res.behavior);
   drawCalendar();

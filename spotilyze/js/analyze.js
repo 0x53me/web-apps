@@ -525,6 +525,61 @@ export function artistIndex(records) {
 }
 
 /**
+ * 期間の比較：2つの期間（A・B）の合計と、トップのアーティスト・曲を、全レコード1回のループで出す
+ * （aggregate() を2回呼ぶより軽いので、比較の期間を変えるたびに呼んでもすぐ終わる）
+ * アーティスト・アルバム・曲の絞り込みと「1再生」のしきい値は、ダッシュボードと同じものを使う。
+ * @param {{thresholdMs: number, artist: string|null, album: {name: string, artist: string}|null, trackId: string|null}} opts
+ * @param {{from: number, to: number}} a
+ * @param {{from: number, to: number}} b
+ */
+export function comparePeriods(records, opts, a, b) {
+  const { thresholdMs } = opts;
+  const artistFilter = opts.artist ?? null, albumFilter = opts.album ?? null, trackFilter = opts.trackId ?? null;
+  const make = (range) => ({ ...range, totalMs: 0, plays: 0, tracks: new Map(), artists: new Map() });
+  const sides = [make(a), make(b)];
+  for (const r of records) {
+    if (r.kind === 'other') continue;
+    if (artistFilter !== null && (r.kind !== 'music' || r.artist !== artistFilter)) continue;
+    if (albumFilter !== null && (r.kind !== 'music' || r.album !== albumFilter.name || r.artist !== albumFilter.artist)) continue;
+    if (trackFilter !== null && r.trackId !== trackFilter) continue;
+    const p = r.ms >= thresholdMs ? 1 : 0;
+    for (const sd of sides) { // 2つの期間が重なっていてもよいように、両方を調べる
+      if (r.date < sd.from || r.date > sd.to) continue;
+      sd.totalMs += r.ms;
+      sd.plays += p;
+      if (r.kind !== 'music') continue;
+      if (r.trackId) {
+        let t = sd.tracks.get(r.trackId);
+        if (!t) { t = { id: r.trackId, name: r.track, artist: r.artist, album: r.album, plays: 0, ms: 0 }; sd.tracks.set(r.trackId, t); }
+        t.plays += p; t.ms += r.ms;
+      }
+      if (r.artist) {
+        let ar = sd.artists.get(r.artist);
+        if (!ar) { ar = { name: r.artist, plays: 0, ms: 0, trackId: null }; sd.artists.set(r.artist, ar); }
+        ar.plays += p; ar.ms += r.ms;
+      }
+    }
+  }
+  return sides.map(sd => {
+    const tracks = topN([...sd.tracks.values()], 'plays', Infinity);
+    const artists = topN([...sd.artists.values()], 'plays', Infinity);
+    // アーティストの画像の代わりに「その期間にいちばん聴いた曲」のジャケ写を使う（aggregate と同じ考え方）
+    for (const t of tracks) {
+      const ar = sd.artists.get(t.artist);
+      if (ar && !ar.trackId) ar.trackId = t.id; // tracks は回数の多い順なので、最初に見つかった曲がいちばん聴いた曲
+    }
+    return {
+      from: sd.from, to: sd.to,
+      totalMs: sd.totalMs,
+      plays: sd.plays,
+      uniqueTracks: tracks.length,   // 1回以上「再生」した曲の数
+      uniqueArtists: artists.length,
+      tracks, artists,               // 回数の多い順（全部）。順位の比較に使う
+    };
+  });
+}
+
+/**
  * 検索ボックス用の一覧（アーティスト・アルバム・曲）を作る（読み込むたびに1回だけ）
  * それぞれ再生時間の多い順に並べ、検索用に「表記ゆれをそろえた名前」（key）も持たせる。
  * @returns {{artists: object[], albums: object[], tracks: object[]}}
