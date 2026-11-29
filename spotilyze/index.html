@@ -187,7 +187,9 @@
           <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input id="search-input" type="search" placeholder="アーティスト・曲・アルバム"
                  role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results"
-                 autocomplete="off" enterkeyhint="search">
+                 autocomplete="off" enterkeyhint="search" aria-keyshortcuts="/">
+          <!-- キーボードの「/」でここに移動できる、という目印（PCだけ表示。入力中は隠す） -->
+          <kbd class="search-kbd" aria-hidden="true">/</kbd>
           <ul id="search-results" class="search-results" role="listbox" aria-label="検索結果" hidden></ul>
         </div>
         <!-- 絞り込み中は「チップ」を並べる（例：アーティスト › アルバム › 曲。先頭に種類のアイコン）。中身は JS で作る -->

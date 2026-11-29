@@ -688,6 +688,21 @@ el.searchResults.addEventListener('mousedown', (e) => {
 });
 el.searchInput.addEventListener('blur', closeSearch);
 
+// キーボードショートカット：「/」で検索ボックスへ移動（GitHub や YouTube と同じ）
+document.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  // 文字を入力できる場所（入力欄・選択欄など）にいるときは、ふつうに「/」を入力させる
+  const t = e.target;
+  if (t instanceof HTMLElement && (t.isContentEditable || t.closest('input, textarea, select'))) return;
+  if (el.dashboard.hidden) return; // データを読み込む前は検索ボックス自体がない
+  // スマホ幅では検索ボックスがパネルの中にあるので、先にパネルを開く
+  if (!window.matchMedia('(min-width: 720px)').matches) openDrawer();
+  if (el.searchInput.getClientRects().length === 0) return; // まだ画面に出ていない（データ読み込み前など）
+  e.preventDefault(); // 入力欄に「/」が入らないようにする
+  el.searchInput.focus();
+  el.searchInput.select();
+});
+
 // ランキングの名前を押した → 今の絞り込みを残したまま、1段下を追加して、ページ上部へ
 // ランキングと年まとめのトップ5は、同じ部品なので同じ処理で絞り込む
 el.ranking.addEventListener('click', onRankClick);

@@ -478,6 +478,20 @@ main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
   width: 15px; height: 15px; pointer-events: none;
   fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
+/* 「/」キーの目印。右端に小さく出し、フォーカス中・入力済み・タッチ端末では隠す */
+.search-box input[type="search"] { padding-right: 32px; }
+.search-kbd {
+  position: absolute; right: 8px; top: 18px; transform: translateY(-50%);
+  min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  font: 500 0.72rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted); background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: 4px;
+  pointer-events: none;
+}
+.search-box input:focus ~ .search-kbd,
+.search-box input:not(:placeholder-shown) ~ .search-kbd { display: none; }
+@media (hover: none) { .search-kbd { display: none; } }
 .search-results {
   position: absolute; left: 0; top: calc(100% + 4px); z-index: 30;
   width: max(100%, 20em); max-width: calc(100vw - 32px);
