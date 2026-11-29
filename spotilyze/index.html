@@ -167,6 +167,19 @@
         <button id="drawer-close" type="button" class="drawer-close" aria-label="閉じる">✕</button>
       </div>
       <div id="controls-body" class="controls-body">
+      <div class="control control-search">
+        <label for="search-input">検索・絞り込み</label>
+        <!-- 入力すると、名前に文字を含むアーティスト・アルバム・曲が下に出る（中身は JS で作る）。選ぶとその条件で絞り込む -->
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="search-input" type="search" placeholder="アーティスト・アルバム・曲"
+                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results"
+                 autocomplete="off" enterkeyhint="search">
+          <ul id="search-results" class="search-results" role="listbox" aria-label="検索結果" hidden></ul>
+        </div>
+        <!-- 絞り込み中は「チップ」を並べる（例：アーティスト › アルバム › 曲。先頭に種類のアイコン）。中身は JS で作る -->
+        <span id="filter-chips" class="filter-chips" hidden></span>
+      </div>
       <div class="control">
         <label for="period-year">期間</label>
         <select id="period-year">
@@ -179,15 +192,6 @@
           〜
           <input id="period-to" type="date" aria-label="終了日">
         </span>
-      </div>
-      <div class="control">
-        <label for="artist-input">絞り込み</label>
-        <!-- list="..." で、下の datalist の中身が入力候補として出る -->
-        <input id="artist-input" type="search" list="artist-list" placeholder="アーティスト名"
-               autocomplete="off" enterkeyhint="search">
-        <datalist id="artist-list"></datalist>
-        <!-- 絞り込み中は入力欄の代わりに「チップ」を並べる（例：アーティスト › アルバム › 曲。先頭に種類のアイコン）。中身は JS で作る -->
-        <span id="filter-chips" class="filter-chips" hidden></span>
       </div>
       <label class="control">
         「1再生」とみなす最低再生時間

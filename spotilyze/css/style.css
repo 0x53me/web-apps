@@ -447,6 +447,9 @@ main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
   /* パネルの中では項目を縦に並べる */
   .controls-body { flex-direction: column; align-items: stretch; gap: 18px; }
   .controls-body .control { flex-direction: column; align-items: flex-start; }
+  .search-box { width: 100%; }
+  /* パネルの中では、候補を重ねずに下の項目を押し下げて出す（パネルがスクロールしても隠れないように） */
+  .controls .search-results { position: static; width: 100%; max-width: none; margin-top: 4px; }
   .share-btn { margin-left: 0; }
   /* パネルを開いている間は、後ろのページがスクロールしないようにする */
   html.drawer-open { overflow: hidden; }
@@ -465,7 +468,39 @@ main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
   font-variant-numeric: tabular-nums;
 }
 .control input[type="number"] { width: 5em; }
-.control input[type="search"] { width: 13em; max-width: 100%; }
+.control input[type="search"] { width: 16em; max-width: 100%; }
+
+/* 検索ボックス：虫めがねアイコン ＋ 入力欄。候補の一覧は入力欄のすぐ下に重ねて出す */
+.search-box { position: relative; width: 16em; max-width: 100%; }
+.search-box input[type="search"] { width: 100%; padding-left: 32px; }
+.search-icon {
+  position: absolute; left: 10px; top: 18px; transform: translateY(-50%); /* 入力欄（高さ36px）の縦の真ん中 */
+  width: 15px; height: 15px; pointer-events: none;
+  fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.search-results {
+  position: absolute; left: 0; top: calc(100% + 4px); z-index: 30;
+  width: max(100%, 20em); max-width: calc(100vw - 32px);
+  max-height: 360px; overflow-y: auto;
+  margin: 0; padding: 4px; list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.search-results[hidden] { display: none; }
+.search-group { padding: 8px 8px 4px; font-size: 0.75rem; color: var(--muted); }
+.search-option {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; border-radius: 6px;
+  cursor: pointer;
+}
+.search-option .chip-icon { color: var(--muted); }
+.search-option:hover, .search-option[aria-selected="true"] { background: var(--surface-2); }
+.search-text { display: flex; flex-direction: column; min-width: 0; }
+.search-name, .search-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-name { font-size: 0.9rem; }
+.search-sub { font-size: 0.78rem; color: var(--muted); }
+.search-empty { padding: 10px 8px; font-size: 0.85rem; color: var(--muted); }
 
 /* アーティスト絞り込み中の「チップ」（名前 ＋ ✕ボタン） */
 .chip {
@@ -960,7 +995,8 @@ button.rank-title {
   /* パネルの中では項目を縦に並べる（スマホのパネルと同じ並び） */
   .controls-body { flex-direction: column; align-items: stretch; gap: 18px; }
   .controls-body .control { flex-direction: column; align-items: flex-start; }
-  .control input[type="search"] { width: 100%; }
+  .search-box { width: 100%; }
+  .controls .search-results { position: static; width: 100%; max-width: none; margin-top: 4px; }
   .share-btn { margin-left: 0; }
 
   /* 見出し「条件を変更」と今の条件の一言を出す。閉じるボタンは不要 */

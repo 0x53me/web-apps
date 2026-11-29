@@ -6,7 +6,7 @@
 // =============================================================
 
 import { parseFiles } from './parser.js';
-import { aggregate, dateBounds, dateToInput, inputToDate, artistIndex, unifyTrackIds } from './analyze.js';
+import { aggregate, dateBounds, dateToInput, inputToDate, artistIndex, unifyTrackIds, searchIndex, searchItems } from './analyze.js';
 import {
   renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap, renderArtistCard, renderAlbumCard, renderTrackCard,
   renderBehaviorStats, renderHBar, renderBump, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
@@ -46,6 +46,7 @@ const state = {
   track: null,            // 曲の絞り込み { id, name }（null = 全曲）
   // ※ artist / album / track は同時に指定できる（アーティスト › アルバム › 曲 の段階的な絞り込み）
   artists: null,          // { names: Set, firstListen: Map, trackFirstListen: Map }（絞り込みの候補・初めて聴いた日）
+  search: null,           // 検索ボックス用の一覧（アーティスト・アルバム・曲）
   // 表示の設定（変えても再集計しない）
   rank: { type: 'artists', metric: 'plays', count: 25 },
   timelineUnit: 'monthly',
@@ -85,8 +86,8 @@ const el = {
   behaviorStats: $('behavior-stats'),
   reasonChart: $('reason-chart'),
   platformChart: $('platform-chart'),
-  artistInput: $('artist-input'),
-  artistList: $('artist-list'),
+  searchInput: $('search-input'),
+  searchResults: $('search-results'),
   filterChips: $('filter-chips'),
   artistCard: $('artist-card'),
   yearCard: $('year-card'),
@@ -164,6 +165,9 @@ el.resetBtn.addEventListener('click', () => {
   state.album = null;
   state.track = null;
   state.calendarYear = null;
+  state.search = null;
+  el.searchInput.value = '';
+  closeSearch();
   syncRankTabs();
   renderFilterChips();
   el.loadReport.innerHTML = '';
@@ -306,7 +310,7 @@ for (const input of [el.periodFrom, el.periodTo]) {
 
 // ---------- アーティスト絞り込み ----------
 
-/** 入力候補（datalist）を作る。候補は再生時間の多い順 */
+/** 絞り込みの見出しカード用の「初めて聴いた日」と、検索ボックス用の一覧を作る（読み込むたびに1回） */
 function setupArtistOptions() {
   const idx = artistIndex(state.records);
   state.artists = {
@@ -315,14 +319,7 @@ function setupArtistOptions() {
     trackFirstListen: idx.trackFirstListen,
     albumFirstListen: idx.albumFirstListen,
   };
-  const frag = document.createDocumentFragment();
-  // 候補が多すぎると入力が重くなるので、上位3000組まで
-  for (const name of idx.names.slice(0, 3000)) {
-    const opt = document.createElement('option');
-    opt.value = name; // value への代入は文字としてそのまま扱われるので安全
-    frag.append(opt);
-  }
-  el.artistList.replaceChildren(frag);
+  state.search = searchIndex(state.records);
 }
 
 // 絞り込みは「アーティスト › アルバム › 曲」の3段。上の段を残したまま、下の段を足していける。
@@ -447,26 +444,130 @@ function renderFilterChips() {
   });
   el.filterChips.replaceChildren(frag);
 
-  const on = levels.length > 0;
-  el.filterChips.hidden = !on;
-  el.artistInput.hidden = on;
-  if (!on) el.artistInput.value = '';
+  el.filterChips.hidden = levels.length === 0;
 }
 
-// 候補から選んだ or Enter を押した → 一覧にある名前なら、そのアーティストで絞り込み直す
-el.artistInput.addEventListener('change', () => {
-  const name = el.artistInput.value.trim();
-  if (name === '') return;
-  if (state.artists && state.artists.names.has(name)) {
-    el.artistInput.setCustomValidity('');
-    setFilter({ artist: name });
-  } else {
-    // 一覧に無い名前：入力欄の下に吹き出しでお知らせ（ブラウザ標準の機能）
-    el.artistInput.setCustomValidity('このアーティストは見つかりません。候補から選んでください');
-    el.artistInput.reportValidity();
+// ---------- 検索ボックス ----------
+// 文字を入れるたびに、名前にその文字を含むアーティスト・アルバム・曲を探して、入力欄の下に一覧で出す。
+// 一覧から選ぶと（クリック or ↑↓キーで選んで Enter）、今の絞り込みを置きかえて、その条件で絞り込む。
+// ※ 入力した文字はどこにも送らない（探すのはブラウザの中の一覧だけ）
+
+let searchHits = [];   // 今、一覧に出している候補（上から順）
+let searchActive = -1; // ↑↓キーで選んでいる候補の番号（-1 = どれも選んでいない）
+
+const SEARCH_GROUPS = [
+  { key: 'artists', label: 'アーティスト' },
+  { key: 'albums', label: 'アルバム' },
+  { key: 'tracks', label: '曲' },
+];
+
+function renderSearchResults() {
+  const q = el.searchInput.value.trim();
+  if (!state.search || q === '') { closeSearch(); return; }
+  const found = searchItems(state.search, q, 5);
+  searchHits = [];
+  searchActive = -1;
+  const frag = document.createDocumentFragment();
+  for (const g of SEARCH_GROUPS) {
+    if (found[g.key].length === 0) continue;
+    const head = document.createElement('li');
+    head.className = 'search-group';
+    head.setAttribute('role', 'presentation');
+    head.textContent = g.label;
+    frag.append(head);
+    for (const item of found[g.key]) {
+      const i = searchHits.push(item) - 1;
+      const li = document.createElement('li');
+      li.id = `search-opt-${i}`;
+      li.className = 'search-option';
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', 'false');
+      li.dataset.index = String(i);
+      const text = document.createElement('span');
+      text.className = 'search-text';
+      const name = document.createElement('span');
+      name.className = 'search-name';
+      name.textContent = item.name || '（不明）'; // 名前はユーザー由来なので textContent
+      text.append(name);
+      if (item.kind !== 'artist' && item.artist) {
+        const sub = document.createElement('span');
+        sub.className = 'search-sub';
+        sub.textContent = item.artist;
+        text.append(sub);
+      }
+      li.append(chipIcon(item.kind), text);
+      frag.append(li);
+    }
+  }
+  if (searchHits.length === 0) {
+    const none = document.createElement('li');
+    none.className = 'search-empty';
+    none.setAttribute('role', 'presentation');
+    none.textContent = '見つかりません';
+    frag.append(none);
+  }
+  el.searchResults.replaceChildren(frag);
+  el.searchResults.hidden = false;
+  el.searchInput.setAttribute('aria-expanded', 'true');
+  el.searchInput.removeAttribute('aria-activedescendant');
+}
+
+function closeSearch() {
+  el.searchResults.hidden = true;
+  el.searchResults.replaceChildren();
+  el.searchInput.setAttribute('aria-expanded', 'false');
+  el.searchInput.removeAttribute('aria-activedescendant');
+  searchHits = [];
+  searchActive = -1;
+}
+
+/** ↑↓キーで選んでいる候補を、見た目と読み上げ（aria-activedescendant）に反映する */
+function setSearchActive(i) {
+  searchActive = i;
+  for (const li of el.searchResults.querySelectorAll('.search-option')) {
+    const on = Number(li.dataset.index) === i;
+    li.setAttribute('aria-selected', String(on));
+    if (on) li.scrollIntoView({ block: 'nearest' });
+  }
+  if (i >= 0) el.searchInput.setAttribute('aria-activedescendant', `search-opt-${i}`);
+  else el.searchInput.removeAttribute('aria-activedescendant');
+}
+
+/** 候補を選んだ → その条件だけで絞り込み直す（今の絞り込みは置きかえる） */
+function chooseSearchHit(item) {
+  if (!item) return;
+  if (item.kind === 'artist') setFilter({ artist: item.name });
+  else if (item.kind === 'album') setFilter({ album: { name: item.name, artist: item.artist } });
+  else setFilter({ track: { id: item.id, name: item.name } });
+  el.searchInput.value = '';
+  closeSearch();
+  el.searchInput.blur(); // スマホではキーボードを閉じる
+  closeDrawer();
+  el.dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+el.searchInput.addEventListener('input', renderSearchResults);
+el.searchInput.addEventListener('focus', renderSearchResults); // 文字が残っていれば一覧をもう一度出す
+el.searchInput.addEventListener('keydown', (e) => {
+  if (e.isComposing) return; // 日本語の変換中の Enter・矢印キーは、変換の操作なので何もしない
+  const n = searchHits.length;
+  if (e.key === 'ArrowDown' && n) { e.preventDefault(); setSearchActive((searchActive + 1) % n); }
+  else if (e.key === 'ArrowUp' && n) { e.preventDefault(); setSearchActive(searchActive <= 0 ? n - 1 : searchActive - 1); }
+  else if (e.key === 'Enter') {
+    e.preventDefault();
+    chooseSearchHit(searchHits[searchActive >= 0 ? searchActive : 0]); // 何も選んでいなければ一番上
+  } else if (e.key === 'Escape' && !el.searchResults.hidden) {
+    e.stopPropagation(); // パネル全体は閉じず、一覧だけ閉じる
+    closeSearch();
   }
 });
-el.artistInput.addEventListener('input', () => el.artistInput.setCustomValidity(''));
+// mousedown で選ぶ（click だと、先に入力欄からフォーカスが外れて一覧が消えてしまうため）
+el.searchResults.addEventListener('mousedown', (e) => {
+  const li = e.target.closest('.search-option');
+  e.preventDefault();
+  if (li) chooseSearchHit(searchHits[Number(li.dataset.index)]);
+});
+el.searchInput.addEventListener('blur', closeSearch);
 
 // ランキングの名前を押した → 今の絞り込みを残したまま、1段下を追加して、ページ上部へ
 // ランキングと年まとめのトップ5は、同じ部品なので同じ処理で絞り込む

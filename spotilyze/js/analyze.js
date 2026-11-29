@@ -447,6 +447,68 @@ export function artistIndex(records) {
 }
 
 /**
+ * 検索ボックス用の一覧（アーティスト・アルバム・曲）を作る（読み込むたびに1回だけ）
+ * それぞれ再生時間の多い順に並べ、検索用に「表記ゆれをそろえた名前」（key）も持たせる。
+ * @returns {{artists: object[], albums: object[], tracks: object[]}}
+ */
+export function searchIndex(records) {
+  const artists = new Map(), albums = new Map(), tracks = new Map();
+  for (const r of records) {
+    if (r.kind !== 'music') continue;
+    if (r.artist) {
+      let a = artists.get(r.artist);
+      if (!a) { a = { kind: 'artist', name: r.artist, ms: 0 }; artists.set(r.artist, a); }
+      a.ms += r.ms;
+    }
+    if (r.album) {
+      const key = (r.artist || '') + '\u0000' + r.album;
+      let al = albums.get(key);
+      if (!al) { al = { kind: 'album', name: r.album, artist: r.artist, trackId: r.trackId, ms: 0 }; albums.set(key, al); }
+      if (!al.trackId && r.trackId) al.trackId = r.trackId; // ジャケ写はアルバムの収録曲で取る
+      al.ms += r.ms;
+    }
+    if (r.trackId) {
+      let t = tracks.get(r.trackId);
+      if (!t) { t = { kind: 'track', id: r.trackId, trackId: r.trackId, name: r.track, artist: r.artist, ms: 0 }; tracks.set(r.trackId, t); }
+      t.ms += r.ms;
+    }
+  }
+  const prep = (map) => [...map.values()]
+    .map(x => ({ ...x, key: normalizeForSearch(x.name || '') }))
+    .sort((a, b) => b.ms - a.ms);
+  return { artists: prep(artists), albums: prep(albums), tracks: prep(tracks) };
+}
+
+/**
+ * 検索：名前に入力した文字を含むものを、種類ごとに最大 perKind 件ずつ返す
+ * 「名前の頭が一致するもの」を先に、その中では再生時間の多い順（＝よく聴いたもの）に並べる。
+ */
+export function searchItems(index, query, perKind = 5) {
+  const q = normalizeForSearch(query);
+  if (q === '') return { artists: [], albums: [], tracks: [] };
+  const pick = (list) => {
+    const head = [], rest = [];
+    for (const x of list) {
+      const i = x.key.indexOf(q);
+      if (i === 0) { head.push(x); if (head.length >= perKind) break; } // 一覧は再生時間順なので、見つけた順でよい
+      else if (i > 0 && rest.length < perKind) rest.push(x);
+    }
+    return head.concat(rest).slice(0, perKind);
+  };
+  return { artists: pick(index.artists), albums: pick(index.albums), tracks: pick(index.tracks) };
+}
+
+/**
+ * 検索で表記ゆれを気にしなくていいようにそろえる：
+ * 全角英数→半角（NFKC）、大文字→小文字、カタカナ→ひらがな、空白は詰める
+ */
+export function normalizeForSearch(s) {
+  return s.normalize('NFKC').toLowerCase()
+    .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+    .replace(/\s+/g, '');
+}
+
+/**
  * 同じ曲なのに曲IDが2つ以上あるものを、1つのIDにそろえる（読み込むたびに全レコードに対して1回呼ぶ）
  * -------------------------------------------------------------
  * Spotify では、アルバムの再発売・リマスター・配信元の変更などで、同じ曲に新しいIDが付くことがある。
