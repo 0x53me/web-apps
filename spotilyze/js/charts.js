@@ -473,6 +473,45 @@ export function renderStartYears(canvas, years, groups) {
   });
 }
 
+// ---------- 好みの広さ（年ごとの「上位10組の割合」） ----------
+
+/**
+ * 棒 = 上位10組が再生回数に占める割合。高いほど「決まった人ばかり聴いた年」
+ * @param {{y: number, share: number, artists: number}[]} rows  aggregate() の diversity
+ */
+export function renderDiversity(canvas, rows) {
+  const labels = rows.map(d => `${d.y}年`);
+  const data = rows.map(d => +(d.share * 100).toFixed(1));
+  const tooltip = {
+    label: (ctx) => `上位10組の割合: ${ctx.parsed.y}%`,
+    footer: (items) => `聴いたアーティスト: ${fmtInt(rows[items[0].dataIndex].artists)} 組`,
+  };
+  if (charts.diversity) {
+    const c = charts.diversity;
+    c.data.labels = labels;
+    c.data.datasets[0].data = data;
+    c.options.plugins.tooltip.callbacks = tooltip;
+    c.update();
+    return;
+  }
+  const text = cssVar('--muted'), grid = cssVar('--border');
+  charts.diversity = new Chart(canvas, {
+    type: 'bar',
+    data: { labels, datasets: [{ label: '上位10組の割合', data, backgroundColor: cssVar('--chart-1'), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 64 }] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: ANIMATION,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: { ticks: { color: text, maxRotation: 0 }, grid: { display: false } },
+        y: { min: 0, max: 100, ticks: { color: text, callback: (v) => `${v}%` }, grid: { color: grid } },
+      },
+      plugins: { legend: { display: false }, tooltip: { callbacks: tooltip } },
+    },
+  });
+}
+
 // ---------- 横棒グラフ（終了理由・プラットフォーム） ----------
 
 /**

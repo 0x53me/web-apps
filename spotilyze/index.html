@@ -109,6 +109,15 @@
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>
       順位の変化
     </a>
+    <!-- 「出会い」「好みの広さ」も絞り込み中は無いので、JS で隠す -->
+    <a href="#journey-section" id="toc-journey" class="toc-link" hidden>
+      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l4-5 4 3 6-8"/><circle cx="5" cy="16" r="1.5"/></svg>
+      出会い
+    </a>
+    <a href="#diversity-section" id="toc-diversity" class="toc-link" hidden>
+      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/></svg>
+      好みの広さ
+    </a>
     <!-- 「ハマった曲」「再ブーム」は曲で絞り込み中は無いので、JS で隠す -->
     <a href="#obsession-section" id="toc-obsession" class="toc-link">
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
@@ -355,6 +364,27 @@
       <!-- グラフの色が見分けにくい人のために、同じ内容を表でも出す -->
       <div class="table-scroll">
         <table id="bump-table" class="bump-table"></table>
+      </div>
+    </section>
+
+    <!-- アーティストとの出会い：上位10組の、初めて聴いた日・最初の曲・月別の再生回数（絞り込み中は隠す） -->
+    <section class="card" id="journey-section" hidden>
+      <div class="section-head">
+        <h2>アーティストとの出会い</h2>
+        <p class="section-note">この期間の再生回数トップ10組。出会った日・最初の曲と、データ全体での月別の再生回数（線の始まりが出会った月）</p>
+      </div>
+      <ol id="journey" class="journey-list"></ol>
+    </section>
+
+    <!-- 好みの広さ：年ごとに、上位10組が再生回数の何%を占めたか（絞り込み中・1年分しかないときは隠す） -->
+    <section class="card" id="diversity-section" hidden>
+      <div class="section-head">
+        <h2>好みの広さ</h2>
+        <p class="section-note">上位10組のアーティストが、その年の再生回数の何%を占めたか（高いほど決まった人ばかり、低いほどいろいろ聴いた年）</p>
+      </div>
+      <div class="chart-box"><canvas id="diversity-chart" role="img" aria-label="年ごとの上位10組の割合"></canvas></div>
+      <div class="table-scroll">
+        <table id="diversity-table" class="bump-table"></table>
       </div>
     </section>
 

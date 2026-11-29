@@ -7,14 +7,15 @@
 
 import { parseFiles } from './parser.js';
 import { aggregate, dateBounds, dateToInput, inputToDate, artistIndex, unifyTrackIds, searchIndex, searchItems,
-  comparePeriods, daysBetween, addDays, onThisDay } from './analyze.js';
+  comparePeriods, daysBetween, addDays, onThisDay, artistMonthly, topN } from './analyze.js';
 import {
   renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap, renderArtistCard, renderAlbumCard, renderTrackCard,
-  renderBehaviorStats, renderHBar, renderBump, renderStartYears, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
+  renderBehaviorStats, renderHBar, renderBump, renderStartYears, renderDiversity, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
 } from './charts.js';
 import {
   calendarYears, renderCalendar, scrollCalendarToLatest, renderBumpTable, renderObsessions, renderComebacks,
   renderCompletions, renderStarts, START_GROUPS, renderTimeBands, renderSeasons, showColumn, renderOnThisDay,
+  renderJourneys, renderDiversityTable,
 } from './insights.js';
 import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
 import { buildShareData, renderShareImage } from './share.js';
@@ -134,6 +135,13 @@ const el = {
   otdPrev: $('otd-prev'),
   otdNext: $('otd-next'),
   otdToday: $('otd-today'),
+  journeySection: $('journey-section'),
+  journey: $('journey'),
+  tocJourney: $('toc-journey'),
+  diversitySection: $('diversity-section'),
+  diversityChart: $('diversity-chart'),
+  diversityTable: $('diversity-table'),
+  tocDiversity: $('toc-diversity'),
   controls: $('controls'),
   menuBtn: $('menu-btn'),
   menuDot: $('menu-dot'),
@@ -459,6 +467,7 @@ function setupArtistOptions() {
   state.artists = {
     names: new Set(idx.names),
     firstListen: idx.firstListen,
+    firstTrack: idx.firstTrack,   // アーティスト名 → いちばん最初に聴いた曲 { name, id }
     trackFirstListen: idx.trackFirstListen,
     albumFirstListen: idx.albumFirstListen,
   };
@@ -739,6 +748,7 @@ el.complete.addEventListener('click', onRankClick);
 el.bandGrid.addEventListener('click', onRankClick);
 el.seasonGrid.addEventListener('click', onRankClick);
 el.otdList.addEventListener('click', onRankClick);
+el.journey.addEventListener('click', onRankClick);
 el.compareLists.addEventListener('click', onRankClick);
 
 function onRankClick(e) {
@@ -1056,6 +1066,7 @@ function render() {
   }
 
   drawOnThisDay();
+  drawJourneys();
 
   // 再生の始まり方：内訳の帯と、2年以上あるときは年ごとの推移
   const starts = res.behavior.starts;
@@ -1081,6 +1092,15 @@ function render() {
     el.bumpNote.textContent = `この期間の再生回数トップ${ay.series.length}組の、年ごとの順位（${ay.maxRank}位より下は「圏外」）`;
     renderBump(el.bumpChart, ay);
     renderBumpTable(el.bumpTable, ay);
+  }
+
+  // 好みの広さ：絞り込みなし、かつ2年以上あるときだけ
+  const dv = res.diversity;
+  el.diversitySection.hidden = !dv || dv.length < 2;
+  el.tocDiversity.hidden = el.diversitySection.hidden;
+  if (!el.diversitySection.hidden) {
+    renderDiversity(el.diversityChart, dv);
+    renderDiversityTable(el.diversityTable, dv);
   }
 }
 
@@ -1108,6 +1128,32 @@ function drawCalendar() {
   };
   renderCalendar(el.calendar, el.calStats, res.days, y, span);
   scrollCalendarToLatest(el.calScroll, el.calendar);
+}
+
+/** 「アーティストとの出会い」を描く（絞り込みなしのときだけ。上位10組はこの期間、月別の回数はデータ全体） */
+function drawJourneys() {
+  const filtered = state.artist !== null || state.album !== null || state.track !== null;
+  el.journeySection.hidden = filtered;
+  el.tocJourney.hidden = filtered;
+  if (filtered) return;
+  const top = topN(state.result.rankings.artists, 'plays', 10);
+  const monthly = artistMonthly(state.records, top.map(a => a.name), state.thresholdSec * 1000);
+  const rows = top.map(a => ({
+    name: a.name,
+    trackId: a.trackId ?? null,
+    firstDate: state.artists.firstListen.get(a.name),
+    firstTrack: state.artists.firstTrack.get(a.name)?.name ?? null,
+    monthly: monthly.get(a.name),
+  }));
+  // 横軸：データの最初の月〜最後の月（全員共通）
+  const months = [];
+  const { min, max } = state.bounds;
+  for (let y = Math.floor(min / 10000), m = Math.floor(min / 100) % 100; y * 100 + m <= Math.floor(max / 100); ) {
+    months.push(y * 100 + m);
+    if (++m > 12) { m = 1; y++; }
+  }
+  renderJourneys(el.journey, rows, months, isArtworkEnabled());
+  hydrateArtwork(el.journey);
 }
 
 /** 「○年前の今日」を描く（期間に関係なくデータ全体から探す。絞り込みには合わせる） */

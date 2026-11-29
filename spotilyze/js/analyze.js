@@ -354,6 +354,17 @@ export function aggregate(records, opts) {
     }));
   }
 
+  // ---- 好みの広さ：年ごとに「上位10組が再生回数の何%を占めたか」と「聴いたアーティストの数」（絞り込みなしのときだけ） ----
+  let diversity = null;
+  if (noFilter && hasData) {
+    diversity = [...yearArtist.entries()].sort((a, b) => a[0] - b[0]).map(([y, m]) => {
+      const counts = [...m.values()].map(v => v.plays).filter(n => n > 0).sort((a, b) => b - a);
+      const total = counts.reduce((s, n) => s + n, 0);
+      const top = counts.slice(0, DIVERSITY_TOP).reduce((s, n) => s + n, 0);
+      return { y, plays: total, artists: counts.length, share: total ? top / total : 0 };
+    }).filter(d => d.plays > 0);
+  }
+
   // ---- 順位の移り変わり：この期間の上位10組の、年ごとの順位（21位以下は「圏外」= null） ----
   let artistYears = null;
   if (noFilter && hasData) {
@@ -412,6 +423,7 @@ export function aggregate(records, opts) {
     completions,   // 最後まで聴いた曲（上位10曲。rate = 最後まで再生した割合）
     timeBands,     // 時間帯ごとのトップ曲・アーティスト（曲の絞り込み中は null）
     seasons,       // 季節の曲（曲の絞り込み中は null）
+    diversity,     // 好みの広さ（年ごと。絞り込み中は null）
     artistYears,   // 絞り込み中は null
     yearTotals,   // 年 → 1年ぶんの合計（データ全体。絞り込みなし）
     heatmap: heat,
@@ -440,6 +452,27 @@ export function aggregate(records, opts) {
 
 // 「最後まで聴いた曲」の対象にする最低の再生回数（少ない回数だと 1回中1回 = 100% ばかりになるため）
 const COMPLETE_MIN_PLAYS = 10;
+
+// 「好みの広さ」で割合を出す上位の組数
+const DIVERSITY_TOP = 10;
+
+/**
+ * アーティストとの出会い：アーティストごとの「月別の再生回数」を、期間に関係なくデータ全体で数える
+ * （「1再生」のしきい値はダッシュボードと同じ）
+ * @param {string[]} names  調べるアーティスト（上位10組）
+ * @returns {Map<string, Map<number, number>>}  アーティスト名 → (202405 のような年月 → 回数)
+ */
+export function artistMonthly(records, names, thresholdMs) {
+  const out = new Map(names.map(n => [n, new Map()]));
+  for (const r of records) {
+    if (r.kind !== 'music' || r.ms < thresholdMs) continue;
+    const m = out.get(r.artist);
+    if (!m) continue;
+    const ym = r.y * 100 + r.mo;
+    m.set(ym, (m.get(ym) || 0) + 1);
+  }
+  return out;
+}
 
 // 時間帯の区切り（聴き始めた時刻。from 時 〜 to 時の手前まで。深夜は日付をまたぐ）
 export const TIME_BANDS = [
@@ -672,7 +705,7 @@ export function topN(items, metric, n) {
  *          names は再生時間の多い順
  */
 export function artistIndex(records) {
-  const ms = new Map(), first = new Map(), trackFirst = new Map(), albumFirst = new Map();
+  const ms = new Map(), first = new Map(), trackFirst = new Map(), albumFirst = new Map(), firstTrack = new Map();
   for (const r of records) {
     if (r.kind !== 'music') continue;
     if (r.trackId) {
@@ -688,9 +721,12 @@ export function artistIndex(records) {
     ms.set(r.artist, (ms.get(r.artist) || 0) + r.ms);
     const f = first.get(r.artist);
     if (f === undefined || r.date < f) first.set(r.artist, r.date);
+    // 「アーティストとの出会い」用：いちばん最初に聴いた曲（同じ日でも時刻で比べる）
+    const ft = firstTrack.get(r.artist);
+    if (!ft || r.endMs < ft.endMs) firstTrack.set(r.artist, { endMs: r.endMs, name: r.track, id: r.trackId });
   }
   const names = [...ms.keys()].sort((a, b) => ms.get(b) - ms.get(a));
-  return { names, firstListen: first, trackFirstListen: trackFirst, albumFirstListen: albumFirst };
+  return { names, firstListen: first, firstTrack, trackFirstListen: trackFirst, albumFirstListen: albumFirst };
 }
 
 /**

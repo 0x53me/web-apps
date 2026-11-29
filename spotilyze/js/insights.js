@@ -5,7 +5,7 @@
 // 集計は analyze.js の aggregate() の結果をそのまま使い、ここでは画面に並べるだけ。
 // =============================================================
 
-import { fmtInt, fmtDate, fmtHoursMin, renderRanking, bumpStyle } from './charts.js';
+import { fmtInt, fmtDate, fmtHoursMin, renderRanking, bumpStyle, artSlot } from './charts.js';
 import { splitDate, addDays, daysBetween } from './analyze.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
@@ -412,6 +412,101 @@ export function renderOnThisDay(listEl, data, years, thisYear, art) {
     }
     listEl.append(row);
   }
+}
+
+// ---------- アーティストとの出会い ----------
+
+/**
+ * 上位アーティストごとに「初めて聴いた日・最初の曲」と、月別の再生回数の小さな線グラフを出す
+ * @param {HTMLOListElement} listEl
+ * @param {{name: string, trackId: string|null, firstDate: number, firstTrack: string|null, monthly: Map<number, number>}[]} rows
+ * @param {number[]} months  横軸の年月（202301 のような数値。データの最初の月〜最後の月。全員共通）
+ */
+export function renderJourneys(listEl, rows, months, art) {
+  listEl.replaceChildren();
+  if (rows.length === 0) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = 'この期間のデータがありません';
+    listEl.append(li);
+    return;
+  }
+  for (const r of rows) {
+    const li = document.createElement('li');
+    li.className = 'journey' + (art ? ' has-art' : '');
+    if (art) {
+      const a = artSlot(r.name, 'track', r.trackId);
+      a.classList.add('is-round');
+      li.append(a);
+    }
+    // 名前（押すと絞り込み）と「○○ に「曲名」で出会う」。名前・曲名はユーザー由来なので textContent
+    const body = document.createElement('div');
+    body.className = 'journey-body';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'rank-title';
+    btn.textContent = r.name;
+    btn.dataset.artist = r.name;
+    btn.title = 'このアーティストで絞り込む';
+    const sub = document.createElement('span');
+    sub.className = 'rank-sub';
+    sub.textContent = r.firstTrack ? `${fmtDate(r.firstDate)} に「${r.firstTrack}」で出会う` : `${fmtDate(r.firstDate)} に出会う`;
+    body.append(btn, sub);
+
+    // いちばん聴いた月
+    let peak = null;
+    for (const [ym, n] of r.monthly) if (!peak || n > peak.n || (n === peak.n && ym < peak.ym)) peak = { ym, n };
+    const pk = document.createElement('span');
+    pk.className = 'journey-peak';
+    pk.innerHTML = peak // 数字だけなので安全
+      ? `<small>ピーク</small><strong>${Math.floor(peak.ym / 100)}/${String(peak.ym % 100).padStart(2, '0')}</strong><small>${fmtInt(peak.n)} 回</small>`
+      : '';
+
+    li.append(body, sparkline(r, months, peak), pk);
+    listEl.append(li);
+  }
+}
+
+/**
+ * 月別の再生回数の小さな線グラフ（SVG）。出会った月から線を始め、ピークの月に点を打つ
+ * （横軸は全員共通なので、「いつ出会ったか」が線の始まる位置でわかる）
+ */
+function sparkline(r, months, peak) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'spark');
+  svg.setAttribute('aria-hidden', 'true'); // 中身は「出会った日」「ピーク」の文字で読める
+  const W = Math.max(1, months.length - 1), H = 30;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('preserveAspectRatio', 'none'); // 枠の幅いっぱいに伸ばす
+  const max = peak ? peak.n : 0;
+  if (max === 0) return svg;
+  const firstYm = Math.floor(r.firstDate / 100);
+  const pts = [];
+  months.forEach((ym, i) => {
+    if (ym < firstYm) return;
+    pts.push([i, H - 2 - (r.monthly.get(ym) || 0) / max * (H - 4)]);
+  });
+  if (pts.length === 1) pts.push([pts[0][0] + 0.001, pts[0][1]]); // 1か月だけでも点が見えるように
+  const line = pts.map(p => `${p[0]},${p[1].toFixed(2)}`).join(' ');
+  const area = document.createElementNS(NS, 'polygon');
+  area.setAttribute('class', 'spark-area');
+  area.setAttribute('points', `${pts[0][0]},${H} ${line} ${pts[pts.length - 1][0]},${H}`);
+  const pl = document.createElementNS(NS, 'polyline');
+  pl.setAttribute('class', 'spark-line');
+  pl.setAttribute('points', line);
+  svg.append(area, pl);
+  return svg;
+}
+
+// ---------- 好みの広さ（表） ----------
+
+/** 年ごとの「上位10組の割合」と「アーティスト数」の表 */
+export function renderDiversityTable(tableEl, rows) {
+  // 数字と年だけなので innerHTML で安全
+  tableEl.innerHTML = `
+    <thead><tr><th scope="col">年</th><th scope="col">上位10組の割合</th><th scope="col">アーティスト数</th><th scope="col">再生回数</th></tr></thead>
+    <tbody>${rows.map(d => `<tr><th scope="row">${d.y}年</th><td>${(d.share * 100).toFixed(1)}%</td><td>${fmtInt(d.artists)} 組</td><td>${fmtInt(d.plays)} 回</td></tr>`).join('')}</tbody>`;
 }
 
 /** 終わりの日付：同じ年なら月日だけ（"04/03"）、年をまたぐなら年から */
