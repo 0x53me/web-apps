@@ -74,6 +74,9 @@ export function aggregate(records, opts) {
   const allYearMap = new Map();
   const dayMap = new Map();     // 20240501 → その日の再生時間（ミリ秒）。「いちばん聴いた日」・カレンダー用
 
+  // ---- 再ブーム・ハマった曲：曲ごとの「聴いた日の一覧」（期間に関係なくデータ全体。アーティスト・アルバムの絞り込みには合わせる） ----
+  const trackHist = new Map(); // trackId → { id, name, artist, album, plays: [[通し日数, ミリ秒, 日付], ...] }
+
   // ---- 順位の移り変わり：年 → (アーティスト名 → { plays, ms })。絞り込みなしのときだけ数える ----
   const noFilter = artistFilter === null && albumFilter === null && trackFilter === null;
   const yearArtist = new Map();
@@ -99,6 +102,13 @@ export function aggregate(records, opts) {
     }
     if (r.kind !== 'other') {
       addTimeline(timelineEntry(allYearMap, r.y), r, counted);
+    }
+    if (counted && r.kind === 'music' && r.trackId &&
+        (artistFilter === null || r.artist === artistFilter) &&
+        (albumFilter === null || (r.album === albumFilter.name && r.artist === albumFilter.artist))) {
+      let h = trackHist.get(r.trackId);
+      if (!h) { h = { id: r.trackId, name: r.track, artist: r.artist, album: r.album, plays: [] }; trackHist.set(r.trackId, h); }
+      h.plays.push([dayNumber(r.date), r.ms, r.date]);
     }
 
     if (r.date < from || r.date > to) continue; // 期間フィルター
@@ -271,6 +281,11 @@ export function aggregate(records, opts) {
     uniqueArtists = me && me.plays > 0 ? 1 : 0;
   }
 
+  // ---- 再ブーム・ハマった曲（曲で絞り込み中は1曲しかないので作らない） ----
+  const { comebacks, obsessions } = trackFilter === null
+    ? trackPatterns(trackHist, from, to)
+    : { comebacks: [], obsessions: [] };
+
   // ---- 順位の移り変わり：この期間の上位10組の、年ごとの順位（21位以下は「圏外」= null） ----
   let artistYears = null;
   if (noFilter && hasData) {
@@ -324,6 +339,8 @@ export function aggregate(records, opts) {
     discoveries,  // この期間に初めて聴いた曲（並べ替えは表示のときに topN で行う）
     peaks: { day: bestDay, month: bestMonth },
     days: dayMap,  // 日付 → その日の再生時間（カレンダー用。期間・絞り込みに合わせたもの）
+    comebacks,     // 再ブームした曲（上位10曲）
+    obsessions,    // ハマった曲（上位10曲）
     artistYears,   // 絞り込み中は null
     yearTotals,   // 年 → 1年ぶんの合計（データ全体。絞り込みなし）
     heatmap: heat,
@@ -341,6 +358,67 @@ export function aggregate(records, opts) {
         .sort((a, b) => b.ms - a.ms),
     },
   };
+}
+
+// 「再ブーム」：この日数以上あいだを空けて、また COMEBACK_MIN_PLAYS 回以上聴いた曲
+const COMEBACK_GAP_DAYS = 182;
+const COMEBACK_MIN_PLAYS = 3;
+// 「ハマった曲」：いちばん集中して聴いた連続 OBSESSION_DAYS 日間で数える。OBSESSION_MIN_PLAYS 回未満は出さない
+const OBSESSION_DAYS = 30;
+const OBSESSION_MIN_PLAYS = 3;
+
+/**
+ * 曲ごとの「聴いた日の一覧」から、再生ブームの形を2つ取り出す
+ * - 再ブーム：半年以上聴かなかったあと、また3回以上聴いた曲（戻ってきた日が期間内のもの）。
+ *   1曲に何回か再ブームがあるときは、いちばん回数の多い回を使う
+ * - ハマった曲：期間内で、連続30日間にいちばん多く聴いた回数
+ * @returns {{comebacks: object[], obsessions: object[]}}  どちらも回数の多い順に10曲まで
+ */
+function trackPatterns(trackHist, from, to) {
+  const comebacks = [], obsessions = [];
+  for (const h of trackHist.values()) {
+    const ps = h.plays;
+    ps.sort((a, b) => a[0] - b[0]); // 日付の古い順（履歴ファイルは日付順とは限らない）
+    const base = { id: h.id, name: h.name, artist: h.artist, album: h.album };
+
+    // 再ブーム：あいだが半年以上空いたところで区切り、区切りの後ろのかたまりを「再ブーム」の候補にする
+    let best = null;
+    let segStart = 0;
+    for (let i = 1; i <= ps.length; i++) {
+      if (i < ps.length && ps[i][0] - ps[i - 1][0] < COMEBACK_GAP_DAYS) continue;
+      // ps[segStart] 〜 ps[i-1] が1つのかたまり。最初のかたまりは「初めて聴いた時期」なので対象外
+      if (segStart > 0) {
+        const n = i - segStart;
+        const start = ps[segStart][2];
+        if (n >= COMEBACK_MIN_PLAYS && start >= from && start <= to && (!best || n >= best.plays)) {
+          let ms = 0;
+          for (let k = segStart; k < i; k++) ms += ps[k][1];
+          best = { ...base, plays: n, ms, returnDate: start, gapDays: ps[segStart][0] - ps[segStart - 1][0], lastBefore: ps[segStart - 1][2] };
+        }
+      }
+      segStart = i;
+    }
+    if (best) comebacks.push(best);
+
+    // ハマった曲：期間内の再生だけで、30日間の窓を前から順にずらしていく（しゃくとり法）
+    let top = null;
+    let lo = 0, cnt = 0, ms = 0;
+    const inPeriod = ps.filter(p => p[2] >= from && p[2] <= to);
+    for (let hi = 0; hi < inPeriod.length; hi++) {
+      cnt++; ms += inPeriod[hi][1];
+      while (inPeriod[hi][0] - inPeriod[lo][0] >= OBSESSION_DAYS) { cnt--; ms -= inPeriod[lo][1]; lo++; }
+      if (!top || cnt > top.plays || (cnt === top.plays && ms > top.ms)) {
+        top = { ...base, plays: cnt, ms, startDate: inPeriod[lo][2], endDate: inPeriod[hi][2] };
+      }
+    }
+    if (top && top.plays >= OBSESSION_MIN_PLAYS) obsessions.push(top);
+  }
+  return { comebacks: topN(comebacks, 'plays', 10), obsessions: topN(obsessions, 'plays', 10) };
+}
+
+/** 20240501 → 1970/01/01 から数えた通しの日数（日付の引き算を速くするため） */
+function dayNumber(num) {
+  return Date.UTC(Math.floor(num / 10000), Math.floor(num / 100) % 100 - 1, num % 100) / 86400000;
 }
 
 // 「順位の移り変わり」で順位を出す範囲（これより下の年は「圏外」として線を途切れさせる）

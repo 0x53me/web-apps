@@ -12,7 +12,7 @@ import {
   renderBehaviorStats, renderHBar, renderBump, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
 } from './charts.js';
 import {
-  calendarYears, renderCalendar, scrollCalendarToLatest, renderBumpTable,
+  calendarYears, renderCalendar, scrollCalendarToLatest, renderBumpTable, renderObsessions, renderComebacks,
 } from './insights.js';
 import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
 import { buildShareData, renderShareImage } from './share.js';
@@ -97,6 +97,14 @@ const el = {
   toc: $('toc'),
   tocRanking: $('toc-ranking'),
   tocBump: $('toc-bump'),
+  tocObsession: $('toc-obsession'),
+  tocComeback: $('toc-comeback'),
+  obsessionSection: $('obsession-section'),
+  obsessionNote: $('obsession-note'),
+  obsession: $('obsession'),
+  comebackSection: $('comeback-section'),
+  comebackNote: $('comeback-note'),
+  comeback: $('comeback'),
   controls: $('controls'),
   menuBtn: $('menu-btn'),
   menuDot: $('menu-dot'),
@@ -574,6 +582,8 @@ el.searchInput.addEventListener('blur', closeSearch);
 el.ranking.addEventListener('click', onRankClick);
 el.yearCard.addEventListener('click', onRankClick);
 el.bumpTable.addEventListener('click', onRankClick);
+el.obsession.addEventListener('click', onRankClick);
+el.comeback.addEventListener('click', onRankClick);
 
 function onRankClick(e) {
   const btn = e.target.closest('[data-artist], [data-album], [data-track-id]');
@@ -822,6 +832,19 @@ function render() {
   renderHeatmap(el.heatmap, el.heatmapPeak, res.heatmap);
   renderBehaviorStats(el.behaviorStats, res.behavior);
   drawCalendar();
+
+  // ハマった曲・再ブーム：曲で絞り込み中は1曲しかないので隠す（目次のリンクも一緒に）
+  const oneTrack = state.track !== null;
+  for (const [section, toc] of [[el.obsessionSection, el.tocObsession], [el.comebackSection, el.tocComeback]]) {
+    section.hidden = oneTrack;
+    toc.hidden = oneTrack;
+  }
+  if (!oneTrack) {
+    renderObsessions(el.obsession, el.obsessionNote, res.obsessions, isArtworkEnabled());
+    renderComebacks(el.comeback, el.comebackNote, res.comebacks, isArtworkEnabled());
+    hydrateArtwork(el.obsession);
+    hydrateArtwork(el.comeback);
+  }
 
   if (typeof Chart === 'undefined') return; // Chart.js が無いときは drawTimeline でメッセージ済み
   const total = res.behavior.musicCount;

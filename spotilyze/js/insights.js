@@ -1,10 +1,11 @@
 // =============================================================
-// insights.js : 「聴いた日（カレンダー）」「順位の移り変わりの表」の描画
+// insights.js : 「聴いた日（カレンダー）」「順位の移り変わりの表」
+//               「ハマった曲」「再ブーム」の描画
 // -------------------------------------------------------------
 // 集計は analyze.js の aggregate() の結果をそのまま使い、ここでは画面に並べるだけ。
 // =============================================================
 
-import { fmtInt, fmtDate, fmtHoursMin, bumpStyle } from './charts.js';
+import { fmtInt, fmtDate, fmtHoursMin, renderRanking, bumpStyle } from './charts.js';
 import { splitDate, addDays, daysBetween } from './analyze.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
@@ -181,4 +182,47 @@ export function renderBumpTable(tableEl, ay) {
     e.textContent = text;
     return e;
   }
+}
+
+// ---------- ハマった曲・再ブーム ----------
+
+/**
+ * ハマった曲：その曲をいちばん集中して聴いた30日間と、そのあいだの回数
+ * @param {object[]} items  aggregate() の obsessions
+ */
+export function renderObsessions(listEl, noteEl, items, art) {
+  noteEl.textContent = '曲ごとに、いちばん集中して聴いた30日間の再生回数で並べています（この期間の中で判定）';
+  renderRanking(listEl, { tracks: items }, {
+    type: 'tracks', metric: 'plays', count: 10, art,
+    emptyText: '当てはまる曲はありません（30日間に3回以上聴いた曲が対象）',
+    // 2行目：アーティストと、ハマっていた30日間（その中で実際に最初と最後に聴いた日）。回数は右側に出る
+    subText: (t) => [t.artist, `${fmtDate(t.startDate)}〜${fmtShort(t.startDate, t.endDate)}`].filter(Boolean).join(' · '),
+  });
+}
+
+/**
+ * 再ブーム：半年以上聴かなかったあと、また3回以上聴いた曲
+ * @param {object[]} items  aggregate() の comebacks
+ */
+export function renderComebacks(listEl, noteEl, items, art) {
+  noteEl.textContent = '半年以上聴かなかったあと、また3回以上聴いた曲（聴き直し始めた日がこの期間の中の曲。回数は聴き直してからの合計）';
+  renderRanking(listEl, { tracks: items }, {
+    type: 'tracks', metric: 'plays', count: 10, art,
+    emptyText: '当てはまる曲はありません',
+    subText: (t) => [t.artist, `${fmtGap(t.gapDays)}ぶり · ${fmtDate(t.returnDate)}〜`].filter(Boolean).join(' · '),
+  });
+}
+
+/** 終わりの日付：同じ年なら月日だけ（"04/03"）、年をまたぐなら年から */
+function fmtShort(start, end) {
+  const s = fmtDate(end);
+  return Math.floor(start / 10000) === Math.floor(end / 10000) ? s.slice(5) : s;
+}
+
+/** 空いた日数 → 「1年3か月」「8か月」 */
+function fmtGap(days) {
+  const months = Math.floor(days / 30.44);
+  const y = Math.floor(months / 12), m = months % 12;
+  if (y === 0) return `${m}か月`;
+  return m === 0 ? `${y}年` : `${y}年${m}か月`;
 }

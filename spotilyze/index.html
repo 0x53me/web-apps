@@ -105,6 +105,15 @@
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>
       順位の変化
     </a>
+    <!-- 「ハマった曲」「再ブーム」は曲で絞り込み中は無いので、JS で隠す -->
+    <a href="#obsession-section" id="toc-obsession" class="toc-link">
+      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+      ハマった曲
+    </a>
+    <a href="#comeback-section" id="toc-comeback" class="toc-link">
+      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>
+      再ブーム
+    </a>
     <a href="#calendar-section" class="toc-link">
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
       聴いた日
@@ -279,6 +288,24 @@
       <div class="table-scroll">
         <table id="bump-table" class="bump-table"></table>
       </div>
+    </section>
+
+    <!-- ハマった曲：曲ごとに「いちばん集中して聴いた30日間」の回数で並べる（曲で絞り込み中は隠す） -->
+    <section class="card" id="obsession-section">
+      <div class="section-head">
+        <h2>ハマった曲</h2>
+        <p class="section-note" id="obsession-note"></p>
+      </div>
+      <ol id="obsession" class="ranking"></ol>
+    </section>
+
+    <!-- 再ブーム：半年以上聴かなかったあと、また聴き始めた曲（曲で絞り込み中は隠す） -->
+    <section class="card" id="comeback-section">
+      <div class="section-head">
+        <h2>再ブーム</h2>
+        <p class="section-note" id="comeback-note"></p>
+      </div>
+      <ol id="comeback" class="ranking"></ol>
     </section>
 
     <!-- 聴いた日：1年ぶんのカレンダー（GitHub の草のようなマス目） -->

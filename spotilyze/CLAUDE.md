@@ -12,7 +12,7 @@ Spotify の拡張ストリーミング履歴(`Streaming_History_*.json`)をブ�
 - `js/parser.js`: 読み込み・形式チェック・前処理・個人情報の破棄
 - `js/analyze.js`: 集計。**DOM に触らない純粋な計算**。`aggregate()` 1回のループで全指標を出す
 - `js/charts.js`: 描画(サマリー・ランキング・Chart.js・ヒートマップ)
-- `js/insights.js`: 「聴いた日」カレンダー（連続日数つき）・「順位の移り変わり」の表
+- `js/insights.js`: 「聴いた日」カレンダー（連続日数つき）・「順位の移り変わり」の表・「ハマった曲」・「再ブーム」（判定は analyze.js の `trackPatterns()`）
 - `js/yearly.js`: 「○年のまとめ」カード(期間がちょうど1年 かつ 絞り込みなし のときだけ表示)
 - `js/artwork.js`: ジャケ写取得(Spotify oEmbed)。**唯一の外部通信**
 - `js/share.js`: 共有用まとめ画像(Canvas 1080×1920)
