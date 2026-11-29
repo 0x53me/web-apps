@@ -130,7 +130,7 @@ export function renderRanking(listEl, rankings, view) {
     if (view.type === 'albums') sub.textContent = item.artist || '';
     // 年まとめ（compact）では、アーティストにも2行目（いちばん聴いた曲）を付けて、曲のリストと行の高さを揃える
     if (view.type === 'artists' && view.compact && item.topTrack) sub.textContent = '♪ ' + item.topTrack;
-    if (view.subText) sub.textContent = view.subText(item); // 2行目を呼び出し側で決めたいとき（最近聴かなくなった曲など）
+    if (view.subText) sub.textContent = view.subText(item); // 2行目を呼び出し側で決めたいとき
 
     // 値の大きさを表すバー（幅は JS から style.width で指定）
     const bar = document.createElement('span');

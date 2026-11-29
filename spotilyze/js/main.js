@@ -12,7 +12,7 @@ import {
   renderBehaviorStats, renderHBar, renderBump, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
 } from './charts.js';
 import {
-  calendarYears, renderCalendar, scrollCalendarToLatest, renderBumpTable, renderForgotten,
+  calendarYears, renderCalendar, scrollCalendarToLatest, renderBumpTable,
 } from './insights.js';
 import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
 import { buildShareData, renderShareImage } from './share.js';
@@ -96,7 +96,6 @@ const el = {
   toc: $('toc'),
   tocRanking: $('toc-ranking'),
   tocBump: $('toc-bump'),
-  tocForgotten: $('toc-forgotten'),
   controls: $('controls'),
   menuBtn: $('menu-btn'),
   menuDot: $('menu-dot'),
@@ -117,9 +116,6 @@ const el = {
   calYear: $('cal-year'),
   calPrev: $('cal-prev'),
   calNext: $('cal-next'),
-  forgottenSection: $('forgotten-section'),
-  forgottenNote: $('forgotten-note'),
-  forgotten: $('forgotten'),
 };
 
 // ---------- ファイルの受け取り ----------
@@ -477,7 +473,6 @@ el.artistInput.addEventListener('input', () => el.artistInput.setCustomValidity(
 el.ranking.addEventListener('click', onRankClick);
 el.yearCard.addEventListener('click', onRankClick);
 el.bumpTable.addEventListener('click', onRankClick);
-el.forgotten.addEventListener('click', onRankClick);
 
 function onRankClick(e) {
   const btn = e.target.closest('[data-artist], [data-album], [data-track-id]');
@@ -726,14 +721,6 @@ function render() {
   renderHeatmap(el.heatmap, el.heatmapPeak, res.heatmap);
   renderBehaviorStats(el.behaviorStats, res.behavior);
   drawCalendar();
-
-  // 最近聴かなくなった曲：曲で絞り込み中は1曲しかないので隠す
-  el.forgottenSection.hidden = state.track !== null;
-  el.tocForgotten.hidden = el.forgottenSection.hidden; // 目次のリンクも一緒に隠す
-  if (!el.forgottenSection.hidden) {
-    renderForgotten(el.forgotten, el.forgottenNote, res.forgotten, isArtworkEnabled());
-    hydrateArtwork(el.forgotten);
-  }
 
   if (typeof Chart === 'undefined') return; // Chart.js が無いときは drawTimeline でメッセージ済み
   const total = res.behavior.musicCount;

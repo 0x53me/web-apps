@@ -1,11 +1,10 @@
 // =============================================================
-// insights.js : 「聴いた日（カレンダー）」「順位の移り変わりの表」
-//               「最近聴かなくなった曲」の描画
+// insights.js : 「聴いた日（カレンダー）」「順位の移り変わりの表」の描画
 // -------------------------------------------------------------
 // 集計は analyze.js の aggregate() の結果をそのまま使い、ここでは画面に並べるだけ。
 // =============================================================
 
-import { fmtInt, fmtDate, fmtHoursMin, renderRanking, bumpStyle } from './charts.js';
+import { fmtInt, fmtDate, fmtHoursMin, bumpStyle } from './charts.js';
 import { splitDate, addDays, daysBetween } from './analyze.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
@@ -182,26 +181,4 @@ export function renderBumpTable(tableEl, ay) {
     e.textContent = text;
     return e;
   }
-}
-
-// ---------- 最近聴かなくなった曲 ----------
-
-/**
- * @param {HTMLOListElement} listEl
- * @param {HTMLElement} noteEl
- * @param {{cutoff: number, enoughData: boolean, tracks: object[]}} f  aggregate() の forgotten
- * @param {boolean} art
- */
-export function renderForgotten(listEl, noteEl, f, art) {
-  noteEl.textContent = f.cutoff
-    ? `${fmtDate(f.cutoff)} より後に一度も聴いていない曲（3回以上聴いた曲・期間の指定に関係なくデータ全体で判定）`
-    : '';
-  renderRanking(listEl, { tracks: f.tracks }, {
-    type: 'tracks', metric: 'plays', count: 10, art,
-    emptyText: f.enoughData
-      ? '当てはまる曲はありません（よく聴いた曲は今も聴いています）'
-      : '半年以上のデータがあると表示されます',
-    // 2行目：アーティストと「最後に聴いた日」
-    subText: (t) => [t.artist, `最後に聴いた日 ${fmtDate(t.last)}`].filter(Boolean).join(' · '),
-  });
 }

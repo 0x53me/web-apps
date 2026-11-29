@@ -74,11 +74,6 @@ export function aggregate(records, opts) {
   const allYearMap = new Map();
   const dayMap = new Map();     // 20240501 → その日の再生時間（ミリ秒）。「いちばん聴いた日」・カレンダー用
 
-  // ---- 最近聴かなくなった曲：期間に関係なくデータ全体で、曲ごとの合計と「最後に聴いた日」を持つ ----
-  const trackLife = new Map();  // trackId → { id, name, artist, album, plays, ms, last }
-  let dataLastDate = 0;         // データ全体の最後の日（これを「今」とみなす）
-  let dataFirstDate = Infinity; // データ全体の最初の日
-
   // ---- 順位の移り変わり：年 → (アーティスト名 → { plays, ms })。絞り込みなしのときだけ数える ----
   const noFilter = artistFilter === null && albumFilter === null && trackFilter === null;
   const yearArtist = new Map();
@@ -104,17 +99,6 @@ export function aggregate(records, opts) {
     }
     if (r.kind !== 'other') {
       addTimeline(timelineEntry(allYearMap, r.y), r, counted);
-      if (r.date > dataLastDate) dataLastDate = r.date;
-      if (r.date < dataFirstDate) dataFirstDate = r.date;
-    }
-    // 最近聴かなくなった曲：アーティスト・アルバムの絞り込みには合わせる（期間は見ない）
-    if (counted && r.kind === 'music' && r.trackId &&
-        (artistFilter === null || r.artist === artistFilter) &&
-        (albumFilter === null || (r.album === albumFilter.name && r.artist === albumFilter.artist))) {
-      let t = trackLife.get(r.trackId);
-      if (!t) { t = { id: r.trackId, name: r.track, artist: r.artist, album: r.album, plays: 0, ms: 0, last: 0 }; trackLife.set(r.trackId, t); }
-      t.plays++; t.ms += r.ms;
-      if (r.date > t.last) t.last = r.date;
     }
 
     if (r.date < from || r.date > to) continue; // 期間フィルター
@@ -287,15 +271,6 @@ export function aggregate(records, opts) {
     uniqueArtists = me && me.plays > 0 ? 1 : 0;
   }
 
-  // ---- 最近聴かなくなった曲：最後に聴いた日が「今」の半年（182日）以上前で、3回以上聴いた曲を回数の多い順に ----
-  const forgottenCutoff = dataLastDate ? addDays(dataLastDate, -FORGOTTEN_DAYS) : 0;
-  const forgotten = {
-    cutoff: forgottenCutoff,
-    // データが半年ぶん以上ないと「昔」が無いので、判定できない
-    enoughData: hasData && dataLastDate > 0 && dataFirstDate <= forgottenCutoff,
-    tracks: topN([...trackLife.values()].filter(t => t.last < forgottenCutoff && t.plays >= FORGOTTEN_MIN_PLAYS), 'plays', 10),
-  };
-
   // ---- 順位の移り変わり：この期間の上位10組の、年ごとの順位（21位以下は「圏外」= null） ----
   let artistYears = null;
   if (noFilter && hasData) {
@@ -349,7 +324,6 @@ export function aggregate(records, opts) {
     discoveries,  // この期間に初めて聴いた曲（並べ替えは表示のときに topN で行う）
     peaks: { day: bestDay, month: bestMonth },
     days: dayMap,  // 日付 → その日の再生時間（カレンダー用。期間・絞り込みに合わせたもの）
-    forgotten,
     artistYears,   // 絞り込み中は null
     yearTotals,   // 年 → 1年ぶんの合計（データ全体。絞り込みなし）
     heatmap: heat,
@@ -369,9 +343,6 @@ export function aggregate(records, opts) {
   };
 }
 
-// 「最近聴かなくなった曲」の条件：最後に聴いてから182日（約半年）以上、3回以上聴いた曲
-const FORGOTTEN_DAYS = 182;
-const FORGOTTEN_MIN_PLAYS = 3;
 // 「順位の移り変わり」で順位を出す範囲（これより下の年は「圏外」として線を途切れさせる）
 const BUMP_MAX_RANK = 20;
 // 「順位の移り変わり」に出すアーティストの数
