@@ -142,7 +142,7 @@ main {
 }
 .logo-mark { width: 26px; height: 26px; flex: none; }
 .logo-mark rect:first-child { fill: var(--accent); }
-.logo-mark rect:not(:first-child) { fill: var(--accent-text); }
+.logo-mark rect:not(:first-child) { fill: #000; } /* ロゴの棒は黒 */
 /* 「履歴ファイルはアップロードされません」：枠なし・小さな鍵の線画＋控えめな文字 */
 .badge-private {
   display: inline-flex;

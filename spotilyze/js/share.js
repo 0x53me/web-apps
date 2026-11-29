@@ -256,7 +256,7 @@ function drawArt(g, img, name, x, y, size, round) {
 function drawLogo(g, x, y, s) {
   g.fillStyle = C.accent;
   g.beginPath(); g.roundRect(x, y, s, s, s * 0.25); g.fill();
-  g.fillStyle = C.bg1;
+  g.fillStyle = '#000000';
   const u = s / 32; // 元の SVG（32×32）と同じ比率で棒を描く
   for (const [bx, by, bh] of [[7, 16, 9], [14, 9, 16], [21, 13, 12]]) {
     g.beginPath(); g.roundRect(x + bx * u, y + by * u, 4 * u, bh * u, 2 * u); g.fill();
