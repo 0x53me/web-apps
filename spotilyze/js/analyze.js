@@ -456,17 +456,26 @@ const COMPLETE_MIN_PLAYS = 10;
 // 「好みの広さ」で割合を出す上位の組数
 const DIVERSITY_TOP = 10;
 
+/** 「出会い」で使うキーの作り方（アーティスト名 / "アーティスト\u0000アルバム" / 曲ID） */
+export const JOURNEY_KEY = {
+  artists: r => r.artist,
+  albums: r => (r.album ? (r.artist || '') + '\u0000' + r.album : null),
+  tracks: r => r.trackId,
+};
+
 /**
- * アーティストとの出会い：アーティストごとの「月別の再生回数」を、期間に関係なくデータ全体で数える
+ * ○○との出会い：アーティスト・アルバム・曲ごとの「月別の再生回数」を、期間に関係なくデータ全体で数える
  * （「1再生」のしきい値はダッシュボードと同じ）
- * @param {string[]} names  調べるアーティスト（上位10組）
- * @returns {Map<string, Map<number, number>>}  アーティスト名 → (202405 のような年月 → 回数)
+ * @param {string[]} keys  調べるもの（上位10件）のキー（JOURNEY_KEY で作ったもの）
+ * @param {'artists'|'albums'|'tracks'} type
+ * @returns {Map<string, Map<number, number>>}  キー → (202405 のような年月 → 回数)
  */
-export function artistMonthly(records, names, thresholdMs) {
-  const out = new Map(names.map(n => [n, new Map()]));
+export function journeyMonthly(records, keys, type, thresholdMs) {
+  const keyOf = JOURNEY_KEY[type];
+  const out = new Map(keys.map(k => [k, new Map()]));
   for (const r of records) {
     if (r.kind !== 'music' || r.ms < thresholdMs) continue;
-    const m = out.get(r.artist);
+    const m = out.get(keyOf(r));
     if (!m) continue;
     const ym = r.y * 100 + r.mo;
     m.set(ym, (m.get(ym) || 0) + 1);
@@ -706,6 +715,7 @@ export function topN(items, metric, n) {
  */
 export function artistIndex(records) {
   const ms = new Map(), first = new Map(), trackFirst = new Map(), albumFirst = new Map(), firstTrack = new Map();
+  const albumFirstTrack = new Map();
   for (const r of records) {
     if (r.kind !== 'music') continue;
     if (r.trackId) {
@@ -716,6 +726,9 @@ export function artistIndex(records) {
       const key = (r.artist || '') + '\u0000' + r.album;
       const af = albumFirst.get(key);
       if (af === undefined || r.date < af) albumFirst.set(key, r.date);
+      // 「アルバムとの出会い」用：そのアルバムでいちばん最初に聴いた曲
+      const aft = albumFirstTrack.get(key);
+      if (!aft || r.endMs < aft.endMs) albumFirstTrack.set(key, { endMs: r.endMs, name: r.track, id: r.trackId });
     }
     if (!r.artist) continue;
     ms.set(r.artist, (ms.get(r.artist) || 0) + r.ms);
@@ -726,7 +739,7 @@ export function artistIndex(records) {
     if (!ft || r.endMs < ft.endMs) firstTrack.set(r.artist, { endMs: r.endMs, name: r.track, id: r.trackId });
   }
   const names = [...ms.keys()].sort((a, b) => ms.get(b) - ms.get(a));
-  return { names, firstListen: first, firstTrack, trackFirstListen: trackFirst, albumFirstListen: albumFirst };
+  return { names, firstListen: first, firstTrack, trackFirstListen: trackFirst, albumFirstListen: albumFirst, albumFirstTrack };
 }
 
 /**

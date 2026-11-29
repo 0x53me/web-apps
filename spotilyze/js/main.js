@@ -7,7 +7,7 @@
 
 import { parseFiles } from './parser.js';
 import { aggregate, dateBounds, dateToInput, inputToDate, artistIndex, unifyTrackIds, searchIndex, searchItems,
-  comparePeriods, daysBetween, addDays, onThisDay, artistMonthly, topN } from './analyze.js';
+  comparePeriods, daysBetween, addDays, onThisDay, journeyMonthly, topN } from './analyze.js';
 import {
   renderSummary, renderLoadReport, renderRanking, renderTimeline, renderHeatmap, renderArtistCard, renderAlbumCard, renderTrackCard,
   renderBehaviorStats, renderHBar, renderBump, renderStartYears, renderDiversity, foldOther, destroyCharts, applyChartTheme, fmtInt, fmtHoursMin,
@@ -55,6 +55,7 @@ const state = {
   rank: { type: 'artists', metric: 'plays', count: 25 },
   timelineUnit: 'monthly',
   timelineMetric: 'time', // 推移グラフの指標：time / plays / newTracks / artists
+  journeyType: null,      // 「○○との出会い」で選んだ種類：artists / tracks / albums（null = 絞り込みに合わせたおすすめ）
   calendarYear: null,     // カレンダーで表示中の年（null = 期間内でいちばん新しい年）
   band: null,             // スマホで開いている時間帯のタブ（null = いちばん聴いている時間帯）
   season: null,           // スマホで開いている季節のタブ（null = 今の季節）
@@ -137,6 +138,9 @@ const el = {
   otdToday: $('otd-today'),
   journeySection: $('journey-section'),
   journey: $('journey'),
+  journeyTitle: $('journey-title'),
+  journeyType: $('journey-type'),
+  journeyNote: $('journey-note'),
   tocJourney: $('toc-journey'),
   diversitySection: $('diversity-section'),
   diversityChart: $('diversity-chart'),
@@ -470,6 +474,7 @@ function setupArtistOptions() {
     firstTrack: idx.firstTrack,   // アーティスト名 → いちばん最初に聴いた曲 { name, id }
     trackFirstListen: idx.trackFirstListen,
     albumFirstListen: idx.albumFirstListen,
+    albumFirstTrack: idx.albumFirstTrack, // "アーティスト\u0000アルバム" → そのアルバムで最初に聴いた曲 { name, id }
   };
   state.search = searchIndex(state.records);
 }
@@ -861,6 +866,7 @@ setupSegmented(el.rankMetric, (v) => { state.rank.metric = v; drawRanking(); });
 el.rankCount.addEventListener('change', () => { state.rank.count = Number(el.rankCount.value); drawRanking(); });
 setupSegmented(el.timelineUnit, (v) => { state.timelineUnit = v; drawTimeline(); });
 setupSegmented(el.timelineMetric, (v) => { state.timelineMetric = v; drawTimeline(); });
+setupSegmented(el.journeyType, (v) => { state.journeyType = v; drawJourneys(); });
 
 // 時間帯・季節のタブ（スマホだけ表示）：選んだ列だけ見せる（ボタンは描くたびに作り直すが、外側の要素で受け取るので大丈夫）
 setupSegmented(el.bandTabs, (v) => { state.band = v; showColumn(el.bandGrid, v); });
@@ -1130,21 +1136,55 @@ function drawCalendar() {
   scrollCalendarToLatest(el.calScroll, el.calendar);
 }
 
-/** 「アーティストとの出会い」を描く（絞り込みなしのときだけ。上位10組はこの期間、月別の回数はデータ全体） */
+/**
+ * 「○○との出会い」を描く（上位10件はこの期間・絞り込みの中から、月別の回数はデータ全体）
+ * 選べる種類は絞り込みで変わる：なし → アーティスト/曲/アルバム、アーティスト → 曲/アルバム、アルバム・曲 → 曲だけ
+ */
 function drawJourneys() {
-  const filtered = state.artist !== null || state.album !== null || state.track !== null;
-  el.journeySection.hidden = filtered;
-  el.tocJourney.hidden = filtered;
-  if (filtered) return;
-  const top = topN(state.result.rankings.artists, 'plays', 10);
-  const monthly = artistMonthly(state.records, top.map(a => a.name), state.thresholdSec * 1000);
-  const rows = top.map(a => ({
-    name: a.name,
-    trackId: a.trackId ?? null,
-    firstDate: state.artists.firstListen.get(a.name),
-    firstTrack: state.artists.firstTrack.get(a.name)?.name ?? null,
-    monthly: monthly.get(a.name),
-  }));
+  el.journeySection.hidden = false;
+  el.tocJourney.hidden = false;
+  let types;
+  if (state.track !== null || state.album !== null) types = ['tracks'];
+  else if (state.artist !== null) types = ['tracks', 'albums'];
+  else types = ['artists', 'tracks', 'albums'];
+  // 選んでいた種類が今は選べないときは、選べるものの先頭（おすすめ）にする
+  const type = types.includes(state.journeyType) ? state.journeyType : types[0];
+  for (const b of el.journeyType.querySelectorAll('button')) {
+    b.hidden = !types.includes(b.dataset.value);
+    b.setAttribute('aria-pressed', String(b.dataset.value === type));
+  }
+  el.journeyType.hidden = types.length < 2; // 1種類しかないなら切り替えボタンは要らない
+
+  const label = { artists: 'アーティスト', tracks: '曲', albums: 'アルバム' }[type];
+  el.journeyTitle.textContent = `${label}との出会い`;
+  const count = state.track !== null ? '' : `この期間の再生回数トップ10${type === 'artists' ? '組' : ''}。`;
+  el.journeyNote.textContent = type === 'tracks'
+    ? `${count}初めて聴いた日と、データ全体での月別の再生回数（線の始まりが出会った月）`
+    : `${count}出会った日・最初の曲と、データ全体での月別の再生回数（線の始まりが出会った月）`;
+
+  const top = topN(state.result.rankings[type], 'plays', 10);
+  const keyOf = {
+    artists: a => a.name,
+    albums: a => (a.artist || '') + '\u0000' + a.name, // analyze.js の JOURNEY_KEY.albums と同じ形
+    tracks: t => t.id,
+  }[type];
+  const keys = top.map(keyOf);
+  const monthly = journeyMonthly(state.records, keys, type, state.thresholdSec * 1000);
+  const ix = state.artists;
+  const rows = top.map((it, i) => {
+    const k = keys[i];
+    const first = type === 'artists' ? { date: ix.firstListen.get(k), track: ix.firstTrack.get(k) }
+      : type === 'albums' ? { date: ix.albumFirstListen.get(k), track: ix.albumFirstTrack.get(k) }
+      : { date: ix.trackFirstListen.get(k), track: null };
+    return {
+      name: it.name,
+      artist: it.artist,
+      trackId: type === 'tracks' ? it.id : (it.trackId ?? null),
+      firstDate: first.date,
+      firstTrack: first.track?.name ?? null,
+      monthly: monthly.get(k),
+    };
+  }).filter(r => r.firstDate !== undefined);
   // 横軸：データの最初の月〜最後の月（全員共通）
   const months = [];
   const { min, max } = state.bounds;
@@ -1152,7 +1192,7 @@ function drawJourneys() {
     months.push(y * 100 + m);
     if (++m > 12) { m = 1; y++; }
   }
-  renderJourneys(el.journey, rows, months, isArtworkEnabled());
+  renderJourneys(el.journey, rows, months, isArtworkEnabled(), type, state.artist === null);
   hydrateArtwork(el.journey);
 }
 

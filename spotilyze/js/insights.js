@@ -414,15 +414,17 @@ export function renderOnThisDay(listEl, data, years, thisYear, art) {
   }
 }
 
-// ---------- アーティストとの出会い ----------
+// ---------- ○○との出会い（アーティスト・アルバム・曲） ----------
 
 /**
- * 上位アーティストごとに「初めて聴いた日・最初の曲」と、月別の再生回数の小さな線グラフを出す
+ * 上位のアーティスト／アルバム／曲ごとに「初めて聴いた日・最初の曲」と、月別の再生回数の小さな線グラフを出す
  * @param {HTMLOListElement} listEl
- * @param {{name: string, trackId: string|null, firstDate: number, firstTrack: string|null, monthly: Map<number, number>}[]} rows
+ * @param {{name: string, artist?: string, trackId: string|null, firstDate: number, firstTrack: string|null, monthly: Map<number, number>}[]} rows
  * @param {number[]} months  横軸の年月（202301 のような数値。データの最初の月〜最後の月。全員共通）
+ * @param {'artists'|'albums'|'tracks'} type
+ * @param {boolean} showArtist  曲・アルバムの行にアーティスト名も添えるか（アーティストで絞り込み中は不要）
  */
-export function renderJourneys(listEl, rows, months, art) {
+export function renderJourneys(listEl, rows, months, art, type = 'artists', showArtist = true) {
   listEl.replaceChildren();
   if (rows.length === 0) {
     const li = document.createElement('li');
@@ -436,7 +438,7 @@ export function renderJourneys(listEl, rows, months, art) {
     li.className = 'journey' + (art ? ' has-art' : '');
     if (art) {
       const a = artSlot(r.name, 'track', r.trackId);
-      a.classList.add('is-round');
+      if (type === 'artists') a.classList.add('is-round'); // アーティストだけ丸く（ランキングと同じ）
       li.append(a);
     }
     // 名前（押すと絞り込み）と「○○ に「曲名」で出会う」。名前・曲名はユーザー由来なので textContent
@@ -446,11 +448,23 @@ export function renderJourneys(listEl, rows, months, art) {
     btn.type = 'button';
     btn.className = 'rank-title';
     btn.textContent = r.name;
-    btn.dataset.artist = r.name;
-    btn.title = 'このアーティストで絞り込む';
+    if (type === 'artists') {
+      btn.dataset.artist = r.name;
+      btn.title = 'このアーティストで絞り込む';
+    } else if (type === 'albums') {
+      btn.dataset.album = r.name;
+      btn.dataset.albumArtist = r.artist || '';
+      btn.title = 'このアルバムで絞り込む';
+    } else {
+      btn.dataset.trackId = r.trackId;
+      btn.title = 'この曲で絞り込む';
+    }
     const sub = document.createElement('span');
     sub.className = 'rank-sub';
-    sub.textContent = r.firstTrack ? `${fmtDate(r.firstDate)} に「${r.firstTrack}」で出会う` : `${fmtDate(r.firstDate)} に出会う`;
+    const when = fmtDate(r.firstDate);
+    let text = r.firstTrack ? `${when} に「${r.firstTrack}」で出会う` : `${when} に出会う`;
+    if (showArtist && type !== 'artists' && r.artist) text = `${r.artist} · ${text}`;
+    sub.textContent = text;
     body.append(btn, sub);
 
     // いちばん聴いた月
