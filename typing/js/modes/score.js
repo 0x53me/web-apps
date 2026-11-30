@@ -38,11 +38,13 @@ const ScoreMode = (() => {
     const expected = m.expected();
     if (m.key(k) === 'miss') {
       stats.miss(expected);
+      Sound.miss();
+      Keyboard.flashMiss(expected);
       flashMiss();
     } else {
-      stats.hit();
-      if (m.finished()) { stats.promptDone(); nextPrompt(); }
-      else render();
+      stats.hit(k);
+      if (m.finished()) { stats.promptDone(); Sound.clear(); nextPrompt(); }
+      else { Sound.type(); render(); }
     }
     $('score').textContent = stats.correct;
   }
@@ -59,6 +61,8 @@ const ScoreMode = (() => {
   function finish() {
     finished = true;
     cancelAnimationFrame(rafId);
+    Sound.end();
+    KeyLog.add(stats.keyHits, stats.missKeys); // 苦手キーの記録に足す(途中でやめたときは足さない)
     onEnd(Object.assign(stats.summary(LIMIT), { lang }));
   }
 
@@ -82,6 +86,7 @@ const ScoreMode = (() => {
     const rest = m.rest();
     $('p-roma').innerHTML =
       `<span class="done">${esc(m.done())}</span><span class="cur">${esc(rest.slice(0, 1))}</span>${esc(rest.slice(1))}`;
+    Keyboard.highlight(m.expected());
   }
 
   // ミスしたときにお題を少し揺らす

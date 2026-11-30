@@ -32,6 +32,24 @@
   function renderBest() {
     const n = Number(store.get(bestKey(lang))) || 0;
     $('best-score').textContent = n > 0 ? `ベスト ${n} 打` : '';
+    renderWeak();
+  }
+
+  // 苦手なキー(KeyLog の記録から、ミスの割合が高い順)
+  function renderWeak() {
+    const list = KeyLog.weakest(8);
+    $('weak-keys').innerHTML = list.length
+      ? list.map(x => `<span class="keychip"><kbd>${Engine.esc(x.key === ' ' ? 'Space' : x.key)}</kbd>${Math.round(x.rate * 100)}%</span>`).join('')
+      : '<span class="muted">まだ記録がありません。スコアアタックを最後まで遊ぶと記録されます。</span>';
+    $('btn-weak-reset').hidden = !list.length;
+  }
+
+  // オン/オフの設定(初期値はオン。'0' が入っているときだけオフ)
+  function bindOption(id, storeKey, apply) {
+    const box = $(id);
+    box.checked = store.get(storeKey) !== '0';
+    apply(box.checked);
+    box.addEventListener('change', () => { store.set(storeKey, box.checked ? '1' : '0'); apply(box.checked); });
   }
 
   function startScore() {
@@ -86,6 +104,14 @@
   $('btn-retry').addEventListener('click', startScore);
   $('btn-home').addEventListener('click', () => { show('home'); renderBest(); });
   $('btn-quit').addEventListener('click', () => { ScoreMode.abort(); show('home'); renderBest(); });
+
+  $('btn-weak-reset').addEventListener('click', () => {
+    if (confirm('苦手なキーの記録を消しますか?')) { KeyLog.reset(); renderWeak(); }
+  });
+
+  Keyboard.mount($('keyboard'));
+  bindOption('opt-kbd', 'typing-kbd', on => { $('keyboard').hidden = !on; });
+  bindOption('opt-sound', 'typing-sound', on => Sound.setEnabled(on));
 
   // タッチだけの端末ではキーボードが必要なことを案内する
   if (matchMedia('(hover: none) and (pointer: coarse)').matches) $('touch-notice').hidden = false;

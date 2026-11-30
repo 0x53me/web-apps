@@ -31,11 +31,18 @@ const Engine = (() => {
       this.misses = 0;    // ミスの数
       this.prompts = 0;   // 打ち終わったお題の数
       this.missKeys = {}; // ミスしたとき「本当は打つはずだったキー」ごとの回数
+      this.keyHits = {};  // 正しく打てたキーごとの回数(苦手キーのミス率の計算に使う)
     }
-    hit() { this.correct++; }
+    hit(k) {
+      this.correct++;
+      if (k) { k = k.toLowerCase(); this.keyHits[k] = (this.keyHits[k] || 0) + 1; }
+    }
     miss(expectedKey) {
       this.misses++;
-      if (expectedKey) this.missKeys[expectedKey] = (this.missKeys[expectedKey] || 0) + 1;
+      if (expectedKey) {
+        const k = expectedKey.toLowerCase();
+        this.missKeys[k] = (this.missKeys[k] || 0) + 1;
+      }
     }
     promptDone() { this.prompts++; }
     summary(seconds) {

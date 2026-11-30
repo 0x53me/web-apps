@@ -41,6 +41,19 @@
       </div>
     </div>
 
+    <div class="settings">
+      <label class="switch"><input type="checkbox" id="opt-kbd" checked><span></span>キーボードガイド</label>
+      <label class="switch"><input type="checkbox" id="opt-sound" checked><span></span>効果音</label>
+    </div>
+
+    <div class="weak">
+      <div class="weak-head">
+        <h2>苦手なキー<small>(これまでの記録・ミスの割合)</small></h2>
+        <button type="button" class="link" id="btn-weak-reset">記録を消す</button>
+      </div>
+      <div id="weak-keys"></div>
+    </div>
+
     <p class="notice" id="touch-notice" hidden>このサイトはキーボードで遊びます。パソコンか、キーボードをつないだ端末で開いてください。</p>
     <p class="tip">日本語は <b>shi / si</b>、<b>tsu / tu</b>、<b>nn / n</b> など、どの打ち方でもOK。IME(日本語入力)はオフにしてください。</p>
   </section>
@@ -60,6 +73,7 @@
     </div>
 
     <p class="hint" id="hint">キーを打つとスタート</p>
+    <div class="keyboard" id="keyboard"></div>
     <p class="ime" id="ime" hidden>IME(日本語入力)がオンになっています。半角英数に切り替えてください。</p>
     <p class="play-foot"><button type="button" class="link" id="btn-quit">やめる <kbd>Esc</kbd></button></p>
   </section>
@@ -89,6 +103,9 @@
 <script src="js/romaji.js"></script>
 <script src="js/words.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/keyboard.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/keylog.js"></script>
 <script src="js/modes/score.js"></script>
 <script src="js/main.js"></script>
 </body>

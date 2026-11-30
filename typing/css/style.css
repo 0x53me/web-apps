@@ -168,3 +168,55 @@ button.mode:hover { border-color: var(--accent); transform: translateY(-2px); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
 .btn.primary kbd { background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .35); color: #fff; }
 @media (prefers-color-scheme: dark) { .btn.primary { color: #06201c; } .btn.primary kbd { color: #06201c; } }
+
+/* ---------- 設定・苦手キー(メニュー) ---------- */
+.settings { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 20px; }
+.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; user-select: none; }
+.switch input { position: absolute; opacity: 0; pointer-events: none; }
+.switch span {
+  position: relative; width: 34px; height: 20px; border-radius: 10px;
+  background: var(--line); transition: background .15s;
+}
+.switch span::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; transition: transform .15s;
+}
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::after { transform: translateX(14px); }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.weak { margin-top: 24px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.weak-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.weak h2 { margin: 0; font-size: 14px; font-weight: 700; }
+.weak h2 small { font-weight: 400; color: var(--muted); margin-left: 4px; font-size: 12px; }
+.weak .link { font-size: 12px; }
+#weak-keys { display: flex; flex-wrap: wrap; gap: 10px; font-size: 14px; }
+
+/* ---------- キーボードガイド ---------- */
+/* 指の色:c0 小指 / c1 薬指 / c2 中指 / c3 人差し指 / c4 親指(左右同じ色) */
+:root { --c0: #e879a6; --c1: #f59e42; --c2: #e6c229; --c3: #3fb37f; --c4: #6c8cff; }
+@media (prefers-color-scheme: dark) {
+  :root { --c0: #f08cb6; --c1: #f7ad5f; --c2: #edd04f; --c3: #57c995; --c4: #8aa3ff; }
+}
+.keyboard { margin-top: 24px; }
+.kb { --u: min(46px, calc((100vw - 32px) / 14)); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.kb-row { display: flex; gap: 4px; }
+.kb-row.o2 { padding-left: calc(var(--u) * .5); }
+.kb-row.o3 { padding-left: calc(var(--u) * .75); }
+.key {
+  --kc: var(--line);
+  width: var(--u); height: var(--u); display: grid; place-items: center;
+  font-family: var(--mono); font-size: calc(var(--u) * .32); color: var(--muted);
+  background: var(--panel); border: 1px solid var(--line); border-bottom: 3px solid var(--kc); border-radius: 6px;
+  transition: background .08s, color .08s;
+}
+.key.c0 { --kc: var(--c0); } .key.c1 { --kc: var(--c1); } .key.c2 { --kc: var(--c2); }
+.key.c3 { --kc: var(--c3); } .key.c4 { --kc: var(--c4); }
+.key.wide { width: calc(var(--u) * 1.3); font-size: calc(var(--u) * .24); }
+.key.space { width: calc(var(--u) * 6); }
+.key.home { text-decoration: underline; text-underline-offset: 3px; } /* F・J のでっぱり */
+.key.next { background: var(--kc); border-color: var(--kc); color: #fff; font-weight: 700; }
+.key.shift.next { background: var(--muted); border-color: var(--muted); }
+.key.bad { animation: keybad .35s; }
+@keyframes keybad { 0%, 60% { background: var(--miss); color: #fff; } }
+.kb-label { text-align: center; color: var(--muted); font-size: 13px; margin: 10px 0 0; min-height: 1.6em; }
