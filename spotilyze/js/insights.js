@@ -316,6 +316,48 @@ export function renderOneHits(listEl, items, art) {
   });
 }
 
+// ---------- マイルストーン・連続リピート記録 ----------
+
+// マイルストーンの右側の文字：[大きい字, 小さい字]
+const MILE_TEXT = {
+  first:  () => ['最初', '初めての再生'],
+  plays:  (n) => [`${fmtInt(n)}回目`, '再生回数'],
+  hours:  (n) => [`${fmtInt(n)}時間`, '通算の再生時間'],
+  tracks: (n) => [`${fmtInt(n)}曲目`, '出会った曲'],
+};
+
+/**
+ * マイルストーン：節目に届いた再生を古い順に並べる（順位の番号とバーは CSS で隠す：.milestone-list）
+ * @param {object[]} items  aggregate() の milestones
+ */
+export function renderMilestones(listEl, items, art) {
+  renderRanking(listEl, { tracks: items }, {
+    type: 'tracks', metric: 'n', count: Infinity, art, presorted: true, // 並びは古い順（analyze.js で並べ済み）
+    emptyText: 'まだ節目に届いていません',
+    subText: (t) => [t.artist, fmtDateDow(t.date)].filter(Boolean).join(' · '),
+    value: (t) => MILE_TEXT[t.type](t.n),
+  });
+  // ポッドキャストのエピソードは曲IDが無いので、押しても絞り込めないようにする
+  items.forEach((t, i) => {
+    if (t.id) return;
+    const btn = listEl.children[i]?.querySelector('.rank-title');
+    if (btn) { delete btn.dataset.trackId; btn.disabled = true; btn.removeAttribute('title'); }
+  });
+}
+
+/**
+ * 連続リピート記録：同じ曲を続けて聴いた回数（曲ごとにいちばん長い記録）
+ * @param {object[]} items  aggregate() の repeats
+ */
+export function renderRepeats(listEl, items, art) {
+  renderRanking(listEl, { tracks: items }, {
+    type: 'tracks', metric: 'count', count: 10, art, presorted: true, // 並びは回数 → 新しい順（analyze.js で並べ済み）
+    emptyText: '当てはまる曲はありません（同じ曲を3回以上続けて聴いた曲が対象）',
+    subText: (t) => [t.artist, fmtDateDow(t.date) + 'から'].filter(Boolean).join(' · '),
+    value: (t) => [`${fmtInt(t.count)}回`, '連続'],
+  });
+}
+
 // ---------- 再生の始まり方 ----------
 
 // 表示の順番・名前・色（色は「順位の移り変わり」と同じ参照パレット。その他は灰色）

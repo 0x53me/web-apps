@@ -16,6 +16,7 @@ import {
   calendarYears, renderCalendar, scrollCalendarToLatest, renderBumpTable, renderObsessions, renderComebacks,
   renderCompletions, renderStarts, START_GROUPS, renderTimeBands, showColumn, renderOnThisDay,
   renderJourneys, renderDiversityTable, renderBests, renderStreaks, renderOneHits,
+  renderMilestones, renderRepeats,
 } from './insights.js';
 import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
 import { buildShareData, renderShareImage } from './share.js';
@@ -135,6 +136,12 @@ const el = {
   onehitSection: $('onehit-section'),
   onehit: $('onehit'),
   tocOnehit: $('toc-onehit'),
+  mileSection: $('mile-section'),
+  mile: $('mile'),
+  tocMile: $('toc-mile'),
+  repeatSection: $('repeat-section'),
+  repeat: $('repeat'),
+  tocRepeat: $('toc-repeat'),
   startBar: $('start-bar'),
   startLegend: $('start-legend'),
   startYears: $('start-years'),
@@ -879,6 +886,8 @@ el.complete.addEventListener('click', onRankClick);
 el.bestGrid.addEventListener('click', onRankClick);
 el.streak.addEventListener('click', onRankClick);
 el.onehit.addEventListener('click', onRankClick);
+el.mile.addEventListener('click', onRankClick);
+el.repeat.addEventListener('click', onRankClick);
 el.bandGrid.addEventListener('click', onRankClick);
 el.otdList.addEventListener('click', onRankClick);
 el.journey.addEventListener('click', onRankClick);
@@ -1200,6 +1209,14 @@ function render() {
   el.onehitSection.hidden = !res.oneHits;
   el.tocOnehit.hidden = el.onehitSection.hidden;
   if (res.oneHits) { renderOneHits(el.onehit, res.oneHits, isArtworkEnabled()); hydrateArtwork(el.onehit); }
+
+  // マイルストーン（データがあれば出す）・連続リピート記録（曲で絞り込み中は隠す）
+  el.mileSection.hidden = !res.milestones;
+  el.tocMile.hidden = el.mileSection.hidden;
+  if (res.milestones) { renderMilestones(el.mile, res.milestones, isArtworkEnabled()); hydrateArtwork(el.mile); }
+  el.repeatSection.hidden = !res.repeats;
+  el.tocRepeat.hidden = el.repeatSection.hidden;
+  if (res.repeats) { renderRepeats(el.repeat, res.repeats, isArtworkEnabled()); hydrateArtwork(el.repeat); }
 
   drawOnThisDay();
   drawJourneys();

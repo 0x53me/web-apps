@@ -146,6 +146,10 @@
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>
       再ブーム
     </a>
+    <a href="#repeat-section" id="toc-repeat" class="toc-link" hidden>
+      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3M11 10h1v5"/></svg>
+      リピート
+    </a>
     <a href="#calendar-section" class="toc-link">
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
       聴いた日
@@ -153,6 +157,10 @@
     <a href="#best-section" id="toc-best" class="toc-link" hidden>
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.5 6 .9-4.35 4.2 1 6L12 16.8l-5.35 2.8 1-6L3.3 9.4l6-.9z"/></svg>
       自己ベスト
+    </a>
+    <a href="#mile-section" id="toc-mile" class="toc-link" hidden>
+      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>
+      マイルストーン
     </a>
     <a href="#otd-section" class="toc-link">
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 14v3"/></svg>
@@ -451,6 +459,15 @@
       <ol id="comeback" class="ranking"></ol>
     </section>
 
+    <!-- 連続リピート記録：同じ曲を別の曲を挟まずに続けて聴いた回数（曲で絞り込み中は隠す） -->
+    <section class="card" id="repeat-section" hidden>
+      <div class="section-head">
+        <h2>連続リピート記録</h2>
+        <p class="section-note">同じ曲を、別の曲を挟まずに続けて聴いた回数（曲ごとにいちばん長い記録。時間があいても、間に別の曲が無ければ続いているとみなす）</p>
+      </div>
+      <ol id="repeat" class="ranking"></ol>
+    </section>
+
     <!-- 聴いた日：1年ぶんのカレンダー（GitHub の草のようなマス目） -->
     <section class="card" id="calendar-section">
       <div class="section-head">
@@ -477,6 +494,15 @@
         <p class="section-note">この期間・絞り込みの中での記録</p>
       </div>
       <div id="best-grid" class="behavior-stats best-grid"></div>
+    </section>
+
+    <!-- マイルストーン：初めての再生・100回目・通算10時間・100曲目…（期間に関係なく全データ。絞り込みには合わせる） -->
+    <section class="card" id="mile-section" hidden>
+      <div class="section-head">
+        <h2>マイルストーン</h2>
+        <p class="section-note">データの最初から数えて、節目に届いた再生（期間に関係なくデータ全体。絞り込みには合わせる。通算時間はポッドキャストなども含む）</p>
+      </div>
+      <ol id="mile" class="ranking milestone-list"></ol>
     </section>
 
     <!-- ○年前の今日：ある月日に、年ごとに何を聴いていたか（期間に関係なく全データ。絞り込みには合わせる） -->

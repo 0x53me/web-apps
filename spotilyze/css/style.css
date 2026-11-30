@@ -815,6 +815,15 @@ button.rank-title {
 .ranking:not(.ranking-compact) .rank-value strong { font-size: 1rem; }
 .ranking:not(.ranking-compact) .rank-value small { font-size: 0.76rem; }
 
+/* マイルストーン：古い順の一覧なので、順位の番号と長さのバーは出さない */
+.ranking.milestone-list .rank-no,
+.ranking.milestone-list .rank-bar { display: none; }
+.ranking.milestone-list .rank-item { grid-template-columns: 1fr auto; }
+.ranking.milestone-list .rank-item.has-art { grid-template-columns: 48px 1fr auto; }
+/* ポッドキャストのエピソードは押せないので、ふつうの文字に見せる */
+button.rank-title:disabled { cursor: default; }
+button.rank-title:disabled:hover { color: var(--text); text-decoration: none; }
+
 /* ---------- 年まとめ ---------- */
 .year-head { margin-bottom: 16px; }
 .year-head h2 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.025em; }

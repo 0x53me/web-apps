@@ -105,6 +105,11 @@ export function aggregate(records, opts) {
   const artistMonths = new Map();
   let lastAll = -Infinity; // データ全体の最後の日（「継続中」の判定用）
 
+  // ---- マイルストーン：期間に関係なくデータ全体。絞り込みには合わせる（あとで時刻順に並べて数える） ----
+  const mileRecs = [];
+  // ---- 連続リピート記録：期間内の「1再生」すべて（絞り込み前。別の曲を挟んだかどうかを見るため） ----
+  const repeatSeq = [];
+
   for (const r of records) {
     const counted = r.ms >= thresholdMs; // しきい値以上なら「1再生」
     const p = counted ? 1 : 0;
@@ -132,9 +137,16 @@ export function aggregate(records, opts) {
       const ym = r.y * 100 + r.mo;
       am.months.set(ym, (am.months.get(ym) || 0) + 1);
     }
+    if (r.kind !== 'other' &&
+        (artistFilter === null || (r.kind === 'music' && r.artist === artistFilter)) &&
+        (albumFilter === null || (r.kind === 'music' && r.album === albumFilter.name && r.artist === albumFilter.artist)) &&
+        (trackFilter === null || r.trackId === trackFilter)) {
+      mileRecs.push(r);
+    }
 
     if (r.date < from || r.date > to) continue; // 期間フィルター
     if (r.kind === 'other') { otherCount++; continue; }
+    if (counted) repeatSeq.push(r);
 
     // アーティストランキングは、絞り込み中でも「全員の中で何位か」を出すため、絞り込みより前に数える
     periodTotalMs += r.ms;
@@ -412,6 +424,10 @@ export function aggregate(records, opts) {
     oneHits = topN(list, 'plays', 10);
   }
 
+  // ---- マイルストーン（データ全体・絞り込みに合わせる）・連続リピート記録（曲で絞り込み中は作らない） ----
+  const milestones = mileRecs.length ? findMilestones(mileRecs, thresholdMs) : null;
+  const repeats = trackFilter === null ? repeatRuns(repeatSeq, artistFilter, albumFilter) : null;
+
   // ---- 順位の移り変わり：この期間の上位10組の、年ごとの順位（21位以下は「圏外」= null） ----
   let artistYears = null;
   if (noFilter && hasData) {
@@ -473,6 +489,8 @@ export function aggregate(records, opts) {
     bests,         // 自己ベスト（データが無ければ null）
     streaks,       // 聴き続けているアーティスト（上位10組。絞り込み中は null）
     oneHits,       // 1曲集中のアーティスト（上位10組。絞り込み中は null）
+    milestones,    // マイルストーン（古い順。データが無ければ null）
+    repeats,       // 連続リピート記録（上位10曲。曲で絞り込み中は null）
     artistYears,   // 絞り込み中は null
     yearTotals,   // 年 → 1年ぶんの合計（データ全体。絞り込みなし）
     heatmap: heat,
@@ -568,6 +586,81 @@ function personalBests(bestDay, dayTrack, dayArtists, sessStart, sessEnd, trackM
     }
   }
   return { day, repeat, session, artists };
+}
+
+// マイルストーンの節目（再生回数・通算時間（時間）・出会った曲の数）
+const MILE_PLAYS = [100, 1000, 10000, 100000];
+const MILE_HOURS = [10, 100, 1000, 10000];
+const MILE_TRACKS = [100, 1000, 10000];
+// 連続リピート記録：この回数以上続けて聴いたものだけ出す
+const REPEAT_MIN = 3;
+
+/**
+ * マイルストーン：データの最初から時刻順に数えて、節目に届いた再生を拾う
+ * - first  初めての再生（楽曲）
+ * - plays  再生回数（楽曲の「1再生」）が 100回目・1000回目…
+ * - hours  通算の再生時間（ポッドキャスト・動画も含む。総再生時間と同じ数え方）が 10時間・100時間…に届いた再生
+ * - tracks 初めて聴いた曲の数が 100曲目・1000曲目…
+ * @param {object[]} recs  絞り込みに合う再生（順番はばらばらでよい）
+ * @returns {{type: string, n: number, date: number, id: string|null, name: string|null, artist: string|null, album: string|null}[]}  古い順
+ */
+function findMilestones(recs, thresholdMs) {
+  recs.sort((a, b) => a.endMs - b.endMs); // 履歴ファイルは日付順とは限らない
+  const out = [];
+  const seen = new Set(); // 聴いたことのある曲
+  let plays = 0, ms = 0, pi = 0, hi = 0, ti = 0;
+  const add = (type, n, r) => out.push({
+    type, n, date: r.date,
+    // ポッドキャストのときは、エピソード名と番組名を出す（曲IDが無いので絞り込みには使えない）
+    id: r.kind === 'music' ? r.trackId : null,
+    name: r.kind === 'music' ? r.track : r.episode,
+    artist: r.kind === 'music' ? r.artist : r.show,
+    album: r.kind === 'music' ? r.album : null,
+  });
+  for (const r of recs) {
+    ms += r.ms;
+    while (hi < MILE_HOURS.length && ms >= MILE_HOURS[hi] * 3600000) add('hours', MILE_HOURS[hi++], r);
+    if (r.kind !== 'music' || r.ms < thresholdMs) continue;
+    plays++;
+    if (plays === 1) add('first', 1, r);
+    if (pi < MILE_PLAYS.length && plays === MILE_PLAYS[pi]) add('plays', MILE_PLAYS[pi++], r);
+    if (r.trackId && !seen.has(r.trackId)) {
+      seen.add(r.trackId);
+      if (ti < MILE_TRACKS.length && seen.size === MILE_TRACKS[ti]) add('tracks', MILE_TRACKS[ti++], r);
+    }
+  }
+  return out;
+}
+
+/**
+ * 連続リピート記録：同じ曲を、別の曲を挟まずに続けて何回聴いたか（時間があいても、間に別の曲が無ければ続いているとみなす）
+ * 曲ごとにいちばん長い記録だけを残し、回数の多い順（同じなら新しい順）に10曲まで返す。
+ * @param {object[]} seq  期間内の「1再生」（絞り込み前。ポッドキャスト・動画も「別の再生」として途切れる）
+ * @param {string|null} artistFilter
+ * @param {{name: string, artist: string}|null} albumFilter
+ */
+function repeatRuns(seq, artistFilter, albumFilter) {
+  seq.sort((a, b) => a.endMs - b.endMs);
+  const best = new Map(); // 曲ID → いちばん長い記録
+  for (let i = 0; i < seq.length; ) {
+    const r = seq[i];
+    let j = i + 1;
+    if (r.kind === 'music' && r.trackId) {
+      while (j < seq.length && seq[j].kind === 'music' && seq[j].trackId === r.trackId) j++;
+      const count = j - i;
+      const b = best.get(r.trackId);
+      if (!b || count >= b.count) {
+        best.set(r.trackId, { id: r.trackId, name: r.track, artist: r.artist, album: r.album, count, date: r.date, endMs: r.endMs });
+      }
+    }
+    i = j;
+  }
+  return [...best.values()]
+    .filter(t => t.count >= REPEAT_MIN &&
+      (artistFilter === null || t.artist === artistFilter) &&
+      (albumFilter === null || (t.album === albumFilter.name && t.artist === albumFilter.artist)))
+    .sort((a, b) => (b.count - a.count) || (b.endMs - a.endMs))
+    .slice(0, 10);
 }
 
 /** 「出会い」で使うキーの作り方（アーティスト名 / "アーティスト\u0000アルバム" / 曲ID） */
