@@ -95,8 +95,6 @@ export function aggregate(records, opts) {
 
   // ---- 時間帯ごとのトップ曲：時間帯 → { ms, tracks: Map, artists: Map }（曲の絞り込み中は数えない） ----
   const bands = TIME_BANDS.map(() => ({ ms: 0, tracks: new Map(), artists: new Map() }));
-  // ---- 季節の曲：曲ID → 季節ごとの再生回数 [春, 夏, 秋, 冬]（曲の絞り込み中は数えない） ----
-  const trackSeason = new Map();
 
   for (const r of records) {
     const counted = r.ms >= thresholdMs; // しきい値以上なら「1再生」
@@ -204,16 +202,6 @@ export function aggregate(records, opts) {
         b.ms += r.ms;
         addCount(b.tracks, r.trackId, () => ({ id: r.trackId, name: r.track, artist: r.artist, album: r.album }), p, r.ms);
         if (r.artist) addCount(b.artists, r.artist, () => ({ name: r.artist, trackId: r.trackId }), p, r.ms);
-        // 季節：聴いた月で分ける（回数だけ数える）
-        // あわせて「その季節に聴いた年」も覚える（12月は翌年の冬として数える。例：2023年12月〜2024年2月 = 2024年の冬）
-        if (p) {
-          let s = trackSeason.get(r.trackId);
-          if (!s) { s = { n: [0, 0, 0, 0], years: [new Map(), new Map(), new Map(), new Map()] }; trackSeason.set(r.trackId, s); }
-          const si = seasonOf(r.mo);
-          s.n[si]++;
-          const sy = r.mo === 12 ? r.y + 1 : r.y; // 年ごとの回数（季節の年）
-          s.years[si].set(sy, (s.years[si].get(sy) || 0) + 1);
-        }
       }
     }
     if (r.album) {
@@ -340,48 +328,6 @@ export function aggregate(records, opts) {
       }))
     : null;
 
-  // ---- 季節の曲：「毎年その季節になると聴いている曲」（季節ごとに上位5曲）
-  //  1. その季節に SEASON_YEAR_MIN_PLAYS 回以上聴いた年だけを「その季節に聴いた年」として数える（1〜2回だけの年は数えない）
-  //  2. 「聴いた年」が SEASON_MIN_YEARS 年以上ある
-  //  3. その曲をいちばん多く聴いた季節にだけ出す（1曲が出るのは1つの季節だけ。同じ回数なら「聴いた年」が多いほう → 春から順）
-  //  4. いちばん多い年が、その季節の回数の SEASON_MAX_TOP_YEAR 以下（1年だけ一時的にハマった曲は外す）
-  //  並べ方：聴いた年の数 → 毎年の回数の少ない年の回数（安定して聴いているほど上） → 回数 ----
-  let seasons = null;
-  if (trackFilter === null) {
-    const lists = SEASONS.map(() => []);
-    for (const [id, sea] of trackSeason) {
-      const t = trackMap.get(id);
-      if (!t) continue;
-      // 季節ごとの「聴いた年」（3回以上の年だけ。古い順）
-      const perYears = sea.years.map(m => [...m.entries()].filter(([, c]) => c >= SEASON_YEAR_MIN_PLAYS).sort((a, b) => a[0] - b[0]));
-      // いちばん多く聴いた季節を1つ選ぶ
-      let s = 0;
-      for (let i = 1; i < 4; i++) {
-        if (sea.n[i] > sea.n[s] || (sea.n[i] === sea.n[s] && perYears[i].length > perYears[s].length)) s = i;
-      }
-      const n = sea.n[s];
-      const perYear = perYears[s];
-      if (n === 0 || perYear.length < SEASON_MIN_YEARS) continue;
-      {
-        const counts = perYear.map(([, c]) => c);
-        const sum = counts.reduce((a, c) => a + c, 0);
-        if (Math.max(...counts) / sum > SEASON_MAX_TOP_YEAR) continue;
-        lists[s].push({
-          ...t, plays: n, totalPlays: t.plays, share: n / t.plays,
-          years: perYear.map(([y]) => y),       // その季節に聴いた年（古い順）
-          yearCount: perYear.length,            // バーの長さ用
-          minPerYear: Math.min(...counts),
-          avgPerYear: sum / counts.length,
-        });
-      }
-    }
-    seasons = SEASONS.map((se, s) => ({
-      ...se,
-      tracks: lists[s].sort((a, b) =>
-        (b.years.length - a.years.length) || (b.minPerYear - a.minPerYear) || (b.plays - a.plays)).slice(0, 5),
-    }));
-  }
-
   // ---- 好みの広さ：年ごとに「上位10組が再生回数の何%を占めたか」と「聴いたアーティストの数」（絞り込みなしのときだけ） ----
   let diversity = null;
   if (noFilter && hasData) {
@@ -450,7 +396,6 @@ export function aggregate(records, opts) {
     obsessions,    // ハマった曲（上位10曲）
     completions,   // 最後まで聴いた曲（上位10曲。rate = 最後まで再生した割合）
     timeBands,     // 時間帯ごとのトップ曲・アーティスト（曲の絞り込み中は null）
-    seasons,       // 季節の曲（曲の絞り込み中は null）
     diversity,     // 好みの広さ（年ごと。絞り込み中は null）
     artistYears,   // 絞り込み中は null
     yearTotals,   // 年 → 1年ぶんの合計（データ全体。絞り込みなし）
@@ -523,24 +468,6 @@ function bandOf(hour) {
   if (hour >= 5 && hour < 10) return 0;
   if (hour >= 10 && hour < 17) return 1;
   if (hour >= 17 && hour < 23) return 2;
-  return 3;
-}
-
-// 季節（月で分ける）。「季節の曲」の条件は aggregate() の「季節の曲」のところを参照
-export const SEASONS = [
-  { key: 'spring', label: '春', months: '3〜5月' },
-  { key: 'summer', label: '夏', months: '6〜8月' },
-  { key: 'autumn', label: '秋', months: '9〜11月' },
-  { key: 'winter', label: '冬', months: '12〜2月' },
-];
-const SEASON_YEAR_MIN_PLAYS = 3; // この回数以上聴いた年だけ「その季節に聴いた年」にする
-const SEASON_MIN_YEARS = 2;      // 「その季節に聴いた年」がこの数以上
-const SEASON_MAX_TOP_YEAR = 0.7; // いちばん多い年が、その季節の回数のこの割合以下（1年だけのハマりを外す）
-/** 月（1〜12）→ SEASONS の何番目か */
-function seasonOf(mo) {
-  if (mo >= 3 && mo <= 5) return 0;
-  if (mo >= 6 && mo <= 8) return 1;
-  if (mo >= 9 && mo <= 11) return 2;
   return 3;
 }
 

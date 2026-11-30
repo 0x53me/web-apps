@@ -14,7 +14,7 @@ import {
 } from './charts.js';
 import {
   calendarYears, renderCalendar, scrollCalendarToLatest, renderBumpTable, renderObsessions, renderComebacks,
-  renderCompletions, renderStarts, START_GROUPS, renderTimeBands, renderSeasons, showColumn, renderOnThisDay,
+  renderCompletions, renderStarts, START_GROUPS, renderTimeBands, showColumn, renderOnThisDay,
   renderJourneys, renderDiversityTable,
 } from './insights.js';
 import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
@@ -58,7 +58,6 @@ const state = {
   journeyType: null,      // 「○○との出会い」で選んだ種類：artists / tracks / albums（null = 絞り込みに合わせたおすすめ）
   calendarYear: null,     // カレンダーで表示中の年（null = 期間内でいちばん新しい年）
   band: null,             // スマホで開いている時間帯のタブ（null = いちばん聴いている時間帯）
-  season: null,           // スマホで開いている季節のタブ（null = 今の季節）
   otdMd: null,            // 「○年前の今日」で表示中の月日（1129 のような数値。null = 今日）
   // 期間の比較：A・B それぞれ { from, to }（20240101 形式。null = まだ決めていない → 読み込み時に決める）
   compare: { a: null, b: null, type: 'artists' },
@@ -127,10 +126,6 @@ const el = {
   bandTabs: $('band-tabs'),
   bandGrid: $('band-grid'),
   tocBand: $('toc-band'),
-  seasonSection: $('season-section'),
-  seasonTabs: $('season-tabs'),
-  seasonGrid: $('season-grid'),
-  tocSeason: $('toc-season'),
   otdList: $('otd-list'),
   otdLabel: $('otd-label'),
   otdPrev: $('otd-prev'),
@@ -751,7 +746,6 @@ el.obsession.addEventListener('click', onRankClick);
 el.comeback.addEventListener('click', onRankClick);
 el.complete.addEventListener('click', onRankClick);
 el.bandGrid.addEventListener('click', onRankClick);
-el.seasonGrid.addEventListener('click', onRankClick);
 el.otdList.addEventListener('click', onRankClick);
 el.journey.addEventListener('click', onRankClick);
 el.compareLists.addEventListener('click', onRankClick);
@@ -869,9 +863,8 @@ setupSegmented(el.timelineUnit, (v) => { state.timelineUnit = v; drawTimeline();
 setupSegmented(el.timelineMetric, (v) => { state.timelineMetric = v; drawTimeline(); });
 setupSegmented(el.journeyType, (v) => { state.journeyType = v; drawJourneys(); });
 
-// 時間帯・季節のタブ（スマホだけ表示）：選んだ列だけ見せる（ボタンは描くたびに作り直すが、外側の要素で受け取るので大丈夫）
+// 時間帯のタブ（スマホだけ表示）：選んだ列だけ見せる（ボタンは描くたびに作り直すが、外側の要素で受け取るので大丈夫）
 setupSegmented(el.bandTabs, (v) => { state.band = v; showColumn(el.bandGrid, v); });
-setupSegmented(el.seasonTabs, (v) => { state.season = v; showColumn(el.seasonGrid, v); });
 
 // 「○年前の今日」の「‹ ›」：1日ずつ前後に動かす。「今日」で今日に戻る
 el.otdPrev.addEventListener('click', () => moveOtd(-1));
@@ -1059,18 +1052,6 @@ function render() {
       art: isArtworkEnabled(),
     });
     hydrateArtwork(el.bandGrid);
-  }
-
-  // 季節の曲：曲で絞り込み中と、データが1年未満のとき（季節の差が出ない）は隠す
-  const s = res.summary;
-  const spanDays = s.firstDate !== null ? daysBetween(s.firstDate, s.lastDate) : 0;
-  el.seasonSection.hidden = !res.seasons || spanDays < 365;
-  el.tocSeason.hidden = el.seasonSection.hidden;
-  if (!el.seasonSection.hidden) {
-    const m = new Date().getMonth() + 1; // 最初に開くタブは今の季節
-    const nowSeason = m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
-    renderSeasons(el.seasonGrid, el.seasonTabs, res.seasons, { active: state.season ?? nowSeason, art: isArtworkEnabled() });
-    hydrateArtwork(el.seasonGrid);
   }
 
   drawOnThisDay();

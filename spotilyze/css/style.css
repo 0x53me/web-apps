@@ -858,7 +858,7 @@ button.rank-title {
 .start-val strong { font-size: 1rem; }
 .start-val small { font-size: 0.75rem; color: var(--muted); }
 .start-legend .section-note { grid-column: 1 / -1; }
-/* 時間帯ごとのトップ曲・季節の曲：列を並べる（広さに応じて 4列 / 2列）。スマホはタブで1列ずつ */
+/* 時間帯ごとのトップ曲：列を並べる（広さに応じて 4列 / 2列）。スマホはタブで1列ずつ */
 .col-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px 28px; margin-top: 12px; }
 @media (min-width: 1280px) { .col-grid { grid-template-columns: repeat(4, 1fr); gap: 16px 20px; } }
 .col { min-width: 0; }
