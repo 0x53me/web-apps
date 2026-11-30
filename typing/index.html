@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>タイピング練習</title>
+<meta name="description" content="日本語(ローマ字)と英語のタイピング練習">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="back" href="../games/">← ゲーム一覧</a>
+  <h1 class="logo">タイピング</h1>
+</header>
+
+<main>
+  <!-- メニュー -->
+  <section id="home" class="screen">
+    <p class="lead">日本語(ローマ字)と英語のタイピング練習</p>
+
+    <div class="lang" role="group" aria-label="言語">
+      <button type="button" data-lang="ja" aria-pressed="true">日本語</button>
+      <button type="button" data-lang="en" aria-pressed="false">English</button>
+    </div>
+
+    <div class="modes">
+      <button type="button" class="mode" id="mode-score">
+        <span class="mode-name">スコアアタック</span>
+        <span class="mode-desc">60秒でどれだけ正しく打てるか</span>
+        <span class="mode-best" id="best-score"></span>
+      </button>
+      <div class="mode soon" aria-disabled="true">
+        <span class="mode-name">単語おとし</span>
+        <span class="mode-desc">落ちてくる単語を打って消す</span>
+        <span class="mode-best">準備中</span>
+      </div>
+      <div class="mode soon" aria-disabled="true">
+        <span class="mode-name">苦手キー練習</span>
+        <span class="mode-desc">ミスの多いキーを集中して練習</span>
+        <span class="mode-best">準備中</span>
+      </div>
+    </div>
+
+    <p class="notice" id="touch-notice" hidden>このサイトはキーボードで遊びます。パソコンか、キーボードをつないだ端末で開いてください。</p>
+    <p class="tip">日本語は <b>shi / si</b>、<b>tsu / tu</b>、<b>nn / n</b> など、どの打ち方でもOK。IME(日本語入力)はオフにしてください。</p>
+  </section>
+
+  <!-- プレイ中 -->
+  <section id="play" class="screen" hidden>
+    <div class="hud">
+      <div class="hud-item"><span class="hud-label">残り</span><span class="hud-num" id="time">60</span><span class="hud-unit">秒</span></div>
+      <div class="hud-item"><span class="hud-label">スコア</span><span class="hud-num" id="score">0</span><span class="hud-unit">打</span></div>
+    </div>
+    <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
+
+    <div class="prompt" id="prompt">
+      <div class="p-text" id="p-text"></div>
+      <div class="p-kana" id="p-kana"></div>
+      <div class="p-roma" id="p-roma"></div>
+    </div>
+
+    <p class="hint" id="hint">キーを打つとスタート</p>
+    <p class="ime" id="ime" hidden>IME(日本語入力)がオンになっています。半角英数に切り替えてください。</p>
+    <p class="play-foot"><button type="button" class="link" id="btn-quit">やめる <kbd>Esc</kbd></button></p>
+  </section>
+
+  <!-- 結果 -->
+  <section id="result" class="screen" hidden>
+    <p class="r-mode">スコアアタック · <span id="r-lang"></span></p>
+    <p class="r-score"><span id="r-score">0</span><small>打</small></p>
+    <p class="r-best" id="r-best"></p>
+    <dl class="r-stats">
+      <div><dt>速さ</dt><dd id="r-speed"></dd></div>
+      <div><dt>正確率</dt><dd id="r-acc"></dd></div>
+      <div><dt>ミス</dt><dd id="r-miss"></dd></div>
+      <div><dt>打てたお題</dt><dd id="r-prompts"></dd></div>
+    </dl>
+    <div class="r-keys">
+      <h2>ミスの多かったキー</h2>
+      <div id="r-keys"></div>
+    </div>
+    <div class="r-actions">
+      <button type="button" class="btn primary" id="btn-retry">もう一度 <kbd>Space</kbd></button>
+      <button type="button" class="btn" id="btn-home">メニュー <kbd>Esc</kbd></button>
+    </div>
+  </section>
+</main>
+
+<script src="js/romaji.js"></script>
+<script src="js/words.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/modes/score.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
