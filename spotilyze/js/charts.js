@@ -78,7 +78,10 @@ export function renderSummary(container, s, thresholdSec) {
  * @param {{type: 'tracks'|'artists'|'albums', metric: 'plays'|'ms', count: number}} view
  */
 export function renderRanking(listEl, rankings, view) {
-  const items = topN(rankings[view.type], view.metric, view.count);
+  // presorted: 呼び出し側で並べ済みのとき（バーの長さ＝metric と、並び順を別にしたいとき）はそのまま使う
+  const items = view.presorted
+    ? rankings[view.type].slice(0, view.count)
+    : topN(rankings[view.type], view.metric, view.count);
   listEl.replaceChildren(); // 中身を空にする
 
   if (items.length === 0) {

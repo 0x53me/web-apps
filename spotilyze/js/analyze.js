@@ -96,6 +96,15 @@ export function aggregate(records, opts) {
   // ---- 時間帯ごとのトップ曲：時間帯 → { ms, tracks: Map, artists: Map }（曲の絞り込み中は数えない） ----
   const bands = TIME_BANDS.map(() => ({ ms: 0, tracks: new Map(), artists: new Map() }));
 
+  // ---- 自己ベスト（期間・絞り込みに合わせる） ----
+  const dayTrack = new Map();   // 日付 → (曲ID → その日の回数)。「その日いちばん聴いた曲」「1日に同じ曲を最も聴いた日」用
+  const dayArtists = new Map(); // 日付 → その日に聴いたアーティストの Set（絞り込みなしのときだけ）
+  const sessStart = [], sessEnd = []; // 再生ごとの開始・終了時刻（ミリ秒）。「最長の連続再生」用
+
+  // ---- 聴き続けているアーティスト：アーティスト名 → { months: (202405 → 回数), trackId }（期間に関係なくデータ全体。絞り込みなしのときだけ） ----
+  const artistMonths = new Map();
+  let lastAll = -Infinity; // データ全体の最後の日（「継続中」の判定用）
+
   for (const r of records) {
     const counted = r.ms >= thresholdMs; // しきい値以上なら「1再生」
     const p = counted ? 1 : 0;
@@ -115,6 +124,13 @@ export function aggregate(records, opts) {
       let h = trackHist.get(r.trackId);
       if (!h) { h = { id: r.trackId, name: r.track, artist: r.artist, album: r.album, plays: [] }; trackHist.set(r.trackId, h); }
       h.plays.push([dayNumber(r.date), r.ms, r.date]);
+    }
+    if (r.kind !== 'other' && r.date > lastAll) lastAll = r.date;
+    if (noFilter && counted && r.kind === 'music' && r.artist) {
+      let am = artistMonths.get(r.artist);
+      if (!am) { am = { months: new Map(), trackId: r.trackId }; artistMonths.set(r.artist, am); }
+      const ym = r.y * 100 + r.mo;
+      am.months.set(ym, (am.months.get(ym) || 0) + 1);
     }
 
     if (r.date < from || r.date > to) continue; // 期間フィルター
@@ -160,6 +176,8 @@ export function aggregate(records, opts) {
     heat[r.dow * 24 + r.hour] += r.ms;
     dayMap.set(r.date, (dayMap.get(r.date) || 0) + r.ms);
     platformMap.set(r.platform, (platformMap.get(r.platform) || 0) + r.ms);
+    sessStart.push(r.endMs - r.ms);
+    sessEnd.push(r.endMs);
 
     if (r.kind !== 'music') continue; // ポッドキャスト・動画は、ここまで（時間・時系列・ヒートマップ）だけ数える
 
@@ -178,6 +196,11 @@ export function aggregate(records, opts) {
       }
       if (r.shuffle !== null) { ys.shuffleKnown++; if (r.shuffle) ys.shuffleOn++; }
     }
+    if (noFilter && p && r.artist) {
+      let da = dayArtists.get(r.date);
+      if (!da) { da = new Set(); dayArtists.set(r.date, da); }
+      da.add(r.artist);
+    }
     if (noFilter && r.artist) {
       let ya = yearArtist.get(r.y);
       if (!ya) { ya = new Map(); yearArtist.set(r.y, ya); }
@@ -195,6 +218,11 @@ export function aggregate(records, opts) {
       if (t.plays === 0 && p) uniqueTracks++; // 初めて「再生」として数えられた曲
       t.plays += p; t.ms += r.ms;
       if (p && r.reasonEnd === 'trackdone') t.done++; // 「最後まで聴いた曲」用：最後まで再生された回数
+      if (p) {
+        let dt = dayTrack.get(r.date);
+        if (!dt) { dt = new Map(); dayTrack.set(r.date, dt); }
+        dt.set(r.trackId, (dt.get(r.trackId) || 0) + 1);
+      }
 
       if (trackFilter === null) {
         // 時間帯：聴き始めた時刻（ヒートマップと同じ）で分ける
@@ -339,6 +367,51 @@ export function aggregate(records, opts) {
     }).filter(d => d.plays > 0);
   }
 
+  // ---- 自己ベスト ----
+  const bests = hasData ? personalBests(bestDay, dayTrack, noFilter ? dayArtists : null, sessStart, sessEnd, trackMap) : null;
+
+  // ---- 聴き続けているアーティスト：「その月に STREAK_MIN_PLAYS 回以上聴いた月」がいちばん長く続いた期間（データ全体。絞り込みなしのときだけ） ----
+  let streaks = null;
+  if (noFilter && lastAll !== -Infinity) {
+    const lastIdx = monthIndex(Math.floor(lastAll / 100));
+    const list = [];
+    for (const [name, am] of artistMonths) {
+      const months = [...am.months.entries()].filter(([, c]) => c >= STREAK_MIN_PLAYS)
+        .map(([ym, c]) => [monthIndex(ym), c]).sort((a, b) => a[0] - b[0]);
+      // いちばん長く続いた区間を探す（同じ長さなら新しいほう）
+      let best = null, start = 0, plays = 0;
+      for (let i = 0; i < months.length; i++) {
+        if (i === 0 || months[i][0] !== months[i - 1][0] + 1) { start = i; plays = 0; }
+        plays += months[i][1];
+        const len = i - start + 1;
+        if (!best || len >= best.len) best = { len, from: months[start][0], to: months[i][0], plays };
+      }
+      if (!best || best.len < STREAK_MIN_MONTHS) continue;
+      list.push({
+        name,
+        trackId: artistMap.get(name)?.trackId ?? am.trackId, // ジャケ写（いちばん聴いた曲）
+        len: best.len, plays: best.plays,
+        from: monthFromIndex(best.from), to: monthFromIndex(best.to), // 202104 のような年月
+        // データの最後の月はまだ途中のことがあるので、その前の月まで続いていれば「継続中」
+        ongoing: best.to >= lastIdx - 1,
+      });
+    }
+    streaks = list.sort((a, b) => (b.len - a.len) || (b.to - a.to) || (b.plays - a.plays)).slice(0, 10);
+  }
+
+  // ---- 1曲集中のアーティスト：ONEHIT_MIN_PLAYS 回以上聴いて、そのうち ONEHIT_SHARE 以上が1曲だけのアーティスト（絞り込みなしのときだけ） ----
+  let oneHits = null;
+  if (noFilter) {
+    const list = [];
+    for (const a of artistMap.values()) {
+      if (a.plays < ONEHIT_MIN_PLAYS) continue;
+      const b = bestTrack.get(a.name);
+      if (!b || b.plays / a.plays < ONEHIT_SHARE) continue;
+      list.push({ ...a, topTrack: b.name, trackId: b.id, topPlays: b.plays, share: b.plays / a.plays });
+    }
+    oneHits = topN(list, 'plays', 10);
+  }
+
   // ---- 順位の移り変わり：この期間の上位10組の、年ごとの順位（21位以下は「圏外」= null） ----
   let artistYears = null;
   if (noFilter && hasData) {
@@ -397,6 +470,9 @@ export function aggregate(records, opts) {
     completions,   // 最後まで聴いた曲（上位10曲。rate = 最後まで再生した割合）
     timeBands,     // 時間帯ごとのトップ曲・アーティスト（曲の絞り込み中は null）
     diversity,     // 好みの広さ（年ごと。絞り込み中は null）
+    bests,         // 自己ベスト（データが無ければ null）
+    streaks,       // 聴き続けているアーティスト（上位10組。絞り込み中は null）
+    oneHits,       // 1曲集中のアーティスト（上位10組。絞り込み中は null）
     artistYears,   // 絞り込み中は null
     yearTotals,   // 年 → 1年ぶんの合計（データ全体。絞り込みなし）
     heatmap: heat,
@@ -428,6 +504,71 @@ const COMPLETE_MIN_PLAYS = 10;
 
 // 「好みの広さ」で割合を出す上位の組数
 const DIVERSITY_TOP = 10;
+
+// 「聴き続けているアーティスト」：この回数以上聴いた月を「聴いた月」にする／この月数以上続いたものだけ出す
+const STREAK_MIN_PLAYS = 3;
+const STREAK_MIN_MONTHS = 2;
+// 「1曲集中のアーティスト」：この回数以上聴いたアーティストのうち、1曲がこの割合以上
+const ONEHIT_MIN_PLAYS = 10;
+const ONEHIT_SHARE = 0.8;
+// 「最長の連続再生」：前の再生が終わってから、この時間以内に次を聴き始めたら「続いている」とみなす
+const SESSION_GAP_MS = 10 * 60 * 1000;
+
+/** 202405 → 月の通し番号（1か月ずつ数えられるように）／その逆 */
+function monthIndex(ym) { return Math.floor(ym / 100) * 12 + (ym % 100) - 1; }
+function monthFromIndex(i) { return Math.floor(i / 12) * 100 + (i % 12) + 1; }
+
+/**
+ * 自己ベスト：期間・絞り込みに合わせた4つの記録
+ * @returns {{
+ *   day: {date, ms, track}|null,          1日でいちばん長く聴いた日（track = その日いちばん聴いた曲）
+ *   repeat: {date, count, track}|null,    1日に同じ曲を最も聴いた日
+ *   session: {start, end, count}|null,    最長の連続再生（開始・終了はミリ秒、count = 再生の数）
+ *   artists: {date, count}|null           1日に最も多くのアーティスト（絞り込み中は null）
+ * }}
+ */
+function personalBests(bestDay, dayTrack, dayArtists, sessStart, sessEnd, trackMap) {
+  const trackOf = (id) => {
+    const t = trackMap.get(id);
+    return t ? { id: t.id, name: t.name, artist: t.artist } : null;
+  };
+  // その日いちばん聴いた曲（回数が同じなら先に見つかったほう）
+  const topOfDay = (date) => {
+    let best = null;
+    for (const [id, c] of dayTrack.get(date) || []) if (!best || c > best[1]) best = [id, c];
+    return best ? trackOf(best[0]) : null;
+  };
+
+  const day = bestDay ? { date: bestDay.date, ms: bestDay.ms, track: topOfDay(bestDay.date) } : null;
+
+  let repeat = null;
+  for (const [date, m] of dayTrack) {
+    for (const [id, c] of m) {
+      if (!repeat || c > repeat.count || (c === repeat.count && date > repeat.date)) repeat = { date, count: c, id };
+    }
+  }
+  if (repeat) repeat = { date: repeat.date, count: repeat.count, track: trackOf(repeat.id) };
+
+  // 最長の連続再生：聴き始めた順に並べて、間が SESSION_GAP_MS 以内ならつなげる
+  // （ファイルは日付順とは限らず、端末をまたいで再生が重なることもあるので、終わりは「いちばん遅い終了時刻」にする）
+  let session = null;
+  const order = Array.from(sessStart.keys()).sort((a, b) => sessStart[a] - sessStart[b]);
+  let s = 0, e = -Infinity, n = 0;
+  const close = () => { if (n > 0 && (!session || e - s > session.end - session.start)) session = { start: s, end: e, count: n }; };
+  for (const i of order) {
+    if (sessStart[i] - e > SESSION_GAP_MS) { close(); s = sessStart[i]; e = sessEnd[i]; n = 1; }
+    else { e = Math.max(e, sessEnd[i]); n++; }
+  }
+  close();
+
+  let artists = null;
+  if (dayArtists) {
+    for (const [date, set] of dayArtists) {
+      if (!artists || set.size > artists.count || (set.size === artists.count && date > artists.date)) artists = { date, count: set.size };
+    }
+  }
+  return { day, repeat, session, artists };
+}
 
 /** 「出会い」で使うキーの作り方（アーティスト名 / "アーティスト\u0000アルバム" / 曲ID） */
 export const JOURNEY_KEY = {

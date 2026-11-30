@@ -980,6 +980,11 @@ button.rank-title {
 .year-nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .year-nav-label { min-width: 4.5em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cal-stats { grid-template-columns: repeat(3, 1fr); margin-bottom: 16px; }
+/* 自己ベスト：2列（広い画面では4列）。曲名は2行目の下に小さく */
+@media (min-width: 1280px) { .best-grid { grid-template-columns: repeat(4, 1fr); } }
+.best-track { margin: 6px 0 0; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
+.best-track .rank-title { display: inline; font-size: inherit; font-weight: 500; color: var(--text); white-space: normal; overflow: visible; }
+.best-card .stat-sub + .stat-sub { margin-top: 4px; }
 @media (max-width: 719.98px) { .cal-stats { gap: 8px; } .cal-stats .stat-inner { padding: 10px; } .cal-stats .stat-value { font-size: 1.25rem; } }
 #cal-scroll { position: relative; } /* 横スクロールの位置計算（offsetLeft）の基準にする */
 .calendar {

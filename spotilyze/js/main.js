@@ -15,7 +15,7 @@ import {
 import {
   calendarYears, renderCalendar, scrollCalendarToLatest, renderBumpTable, renderObsessions, renderComebacks,
   renderCompletions, renderStarts, START_GROUPS, renderTimeBands, showColumn, renderOnThisDay,
-  renderJourneys, renderDiversityTable,
+  renderJourneys, renderDiversityTable, renderBests, renderStreaks, renderOneHits,
 } from './insights.js';
 import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
 import { buildShareData, renderShareImage } from './share.js';
@@ -126,6 +126,15 @@ const el = {
   completeNote: $('complete-note'),
   complete: $('complete'),
   tocComplete: $('toc-complete'),
+  bestSection: $('best-section'),
+  bestGrid: $('best-grid'),
+  tocBest: $('toc-best'),
+  streakSection: $('streak-section'),
+  streak: $('streak'),
+  tocStreak: $('toc-streak'),
+  onehitSection: $('onehit-section'),
+  onehit: $('onehit'),
+  tocOnehit: $('toc-onehit'),
   startBar: $('start-bar'),
   startLegend: $('start-legend'),
   startYears: $('start-years'),
@@ -867,6 +876,9 @@ el.bumpTable.addEventListener('click', onRankClick);
 el.obsession.addEventListener('click', onRankClick);
 el.comeback.addEventListener('click', onRankClick);
 el.complete.addEventListener('click', onRankClick);
+el.bestGrid.addEventListener('click', onRankClick);
+el.streak.addEventListener('click', onRankClick);
+el.onehit.addEventListener('click', onRankClick);
 el.bandGrid.addEventListener('click', onRankClick);
 el.otdList.addEventListener('click', onRankClick);
 el.journey.addEventListener('click', onRankClick);
@@ -1175,6 +1187,19 @@ function render() {
     });
     hydrateArtwork(el.bandGrid);
   }
+
+  // 自己ベスト：データがあれば出す（絞り込み中も、その中での記録を出す）
+  el.bestSection.hidden = !res.bests;
+  el.tocBest.hidden = el.bestSection.hidden;
+  if (res.bests) renderBests(el.bestGrid, res.bests);
+
+  // 聴き続けているアーティスト・1曲集中のアーティスト：絞り込みなしのときだけ
+  el.streakSection.hidden = !res.streaks;
+  el.tocStreak.hidden = el.streakSection.hidden;
+  if (res.streaks) { renderStreaks(el.streak, res.streaks, isArtworkEnabled()); hydrateArtwork(el.streak); }
+  el.onehitSection.hidden = !res.oneHits;
+  el.tocOnehit.hidden = el.onehitSection.hidden;
+  if (res.oneHits) { renderOneHits(el.onehit, res.oneHits, isArtworkEnabled()); hydrateArtwork(el.onehit); }
 
   drawOnThisDay();
   drawJourneys();

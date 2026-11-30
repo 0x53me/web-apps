@@ -226,6 +226,96 @@ export function renderCompletions(listEl, noteEl, items, art) {
   });
 }
 
+// ---------- 自己ベスト ----------
+
+/**
+ * 4つの記録をカードで並べる。曲名は押すとその曲で絞り込める（main.js の onRankClick）
+ * @param {HTMLElement} gridEl
+ * @param {object} b  aggregate() の bests
+ */
+export function renderBests(gridEl, b) {
+  const cards = [];
+  if (b.day) cards.push({ label: '1日でいちばん長く聴いた日', value: fmtHoursMin(b.day.ms), sub: fmtDateDow(b.day.date), track: b.day.track, trackNote: 'その日いちばん聴いた曲' });
+  if (b.repeat) cards.push({ label: '1日に同じ曲を最も聴いた日', value: `${fmtInt(b.repeat.count)} 回`, sub: fmtDateDow(b.repeat.date), track: b.repeat.track });
+  if (b.session) {
+    const { start, end, count } = b.session;
+    cards.push({ label: '最長の連続再生', value: fmtHoursMin(end - start), sub: fmtSpan(start, end), extra: `${fmtInt(count)} 回の再生（間が10分以内なら続いているとみなす）` });
+  }
+  if (b.artists) cards.push({ label: '1日に最も多くのアーティスト', value: `${fmtInt(b.artists.count)} 組`, sub: fmtDateDow(b.artists.date) });
+
+  gridEl.replaceChildren(...cards.map(c => {
+    const card = document.createElement('article');
+    card.className = 'stat stat-inner best-card';
+    const h = document.createElement('h3'); h.className = 'stat-label'; h.textContent = c.label;
+    const v = document.createElement('p'); v.className = 'stat-value'; v.textContent = c.value;
+    const s = document.createElement('p'); s.className = 'stat-sub'; s.textContent = c.sub;
+    card.append(h, v, s);
+    if (c.track) {
+      // 曲名はユーザーのデータ由来なので textContent。ボタンの文字は曲名だけにする（絞り込みの名前に使われるため）
+      const p = document.createElement('p'); p.className = 'best-track';
+      const note = document.createElement('span'); note.textContent = '♪ ';
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'rank-title';
+      btn.dataset.trackId = c.track.id;
+      btn.title = 'この曲で絞り込む';
+      btn.textContent = c.track.name || '（不明）';
+      p.append(note, btn);
+      if (c.track.artist) { const a = document.createElement('span'); a.className = 'best-artist'; a.textContent = ' · ' + c.track.artist; p.append(a); }
+      card.append(p);
+    }
+    if (c.extra) { const x = document.createElement('p'); x.className = 'stat-sub'; x.textContent = c.extra; card.append(x); }
+    return card;
+  }));
+}
+
+/** 20240305 → "2024/03/05（火）" */
+function fmtDateDow(date) {
+  const { y, m, d } = splitDate(date);
+  return `${fmtDate(date)}（${DOW[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}）`;
+}
+
+/** 開始・終了（UTCのミリ秒）→ "2024/03/05（火）13:10〜19:40"。日をまたぐときは「翌2:40」 */
+function fmtSpan(start, end) {
+  const JST = 9 * 3600 * 1000;
+  const a = new Date(start + JST), b = new Date(end + JST);
+  const hm = (t) => `${t.getUTCHours()}:${String(t.getUTCMinutes()).padStart(2, '0')}`;
+  const dateNum = (t) => t.getUTCFullYear() * 10000 + (t.getUTCMonth() + 1) * 100 + t.getUTCDate();
+  const days = daysBetween(dateNum(a), dateNum(b)) - 1; // 何日あとに終わったか
+  const endText = days === 0 ? hm(b) : days === 1 ? `翌${hm(b)}` : `${fmtDate(dateNum(b)).slice(5)} ${hm(b)}`;
+  return `${fmtDateDow(dateNum(a))} ${hm(a)}〜${endText}`;
+}
+
+// ---------- 聴き続けているアーティスト・1曲集中のアーティスト ----------
+
+/** 202104 → "2021/04" */
+const fmtYm = (ym) => `${Math.floor(ym / 100)}/${String(ym % 100).padStart(2, '0')}`;
+
+/**
+ * 聴き続けているアーティスト：いちばん長く続いた期間と月数
+ * @param {object[]} items  aggregate() の streaks
+ */
+export function renderStreaks(listEl, items, art) {
+  renderRanking(listEl, { artists: items }, {
+    type: 'artists', metric: 'len', count: 10, art, presorted: true, // 並びは月数 → 新しい順（analyze.js で並べ済み）
+    emptyText: '当てはまるアーティストはいません（3回以上聴いた月が2か月以上続いたアーティストが対象）',
+    subText: (a) => `${fmtYm(a.from)}〜${fmtYm(a.to)}` + (a.ongoing ? ' · 継続中' : ''),
+    value: (a) => [`${fmtInt(a.len)}か月`, `${fmtInt(a.plays)}回`],
+  });
+}
+
+/**
+ * 1曲集中のアーティスト：いちばん聴いた曲と、その曲が占める割合
+ * @param {object[]} items  aggregate() の oneHits
+ */
+export function renderOneHits(listEl, items, art) {
+  renderRanking(listEl, { artists: items }, {
+    type: 'artists', metric: 'share', count: 10, art, barMax: 1, presorted: true, // 並びは回数順（analyze.js で並べ済み）
+    emptyText: '当てはまるアーティストはいません（この期間に10回以上聴いたアーティストが対象）',
+    subText: (a) => '♪ ' + a.topTrack,
+    value: (a) => [`${Math.round(a.share * 100)}%`, `${fmtInt(a.plays)}回中${fmtInt(a.topPlays)}回`],
+  });
+}
+
 // ---------- 再生の始まり方 ----------
 
 // 表示の順番・名前・色（色は「順位の移り変わり」と同じ参照パレット。その他は灰色）
