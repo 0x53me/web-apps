@@ -63,7 +63,18 @@ const ScoreMode = (() => {
     cancelAnimationFrame(rafId);
     Sound.end();
     KeyLog.add(stats.keyHits, stats.missKeys); // 苦手キーの記録に足す(途中でやめたときは足さない)
-    onEnd(Object.assign(stats.summary(LIMIT), { lang }));
+    const s = stats.summary(LIMIT);
+    onEnd({
+      lang,
+      main: s.correct,
+      stats: [
+        ['速さ', lang === 'en' ? `${Math.round(s.wpm)} WPM` : `${s.kps.toFixed(1)} 打/秒`],
+        ['正確率', s.accuracy.toFixed(1) + '%'],
+        ['ミス', s.misses],
+        ['打てたお題', s.prompts],
+      ],
+      topMiss: s.topMiss,
+    });
   }
 
   // 途中でやめる(Esc)

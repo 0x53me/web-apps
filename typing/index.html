@@ -29,11 +29,11 @@
         <span class="mode-desc">60秒でどれだけ正しく打てるか</span>
         <span class="mode-best" id="best-score"></span>
       </button>
-      <div class="mode soon" aria-disabled="true">
+      <button type="button" class="mode" id="mode-drop">
         <span class="mode-name">単語おとし</span>
-        <span class="mode-desc">落ちてくる単語を打って消す</span>
-        <span class="mode-best">準備中</span>
-      </div>
+        <span class="mode-desc">落ちてくる単語を、下に着く前に打って消す</span>
+        <span class="mode-best" id="best-drop"></span>
+      </button>
       <div class="mode soon" aria-disabled="true">
         <span class="mode-name">苦手キー練習</span>
         <span class="mode-desc">ミスの多いキーを集中して練習</span>
@@ -73,22 +73,34 @@
     </div>
 
     <p class="hint" id="hint">キーを打つとスタート</p>
-    <div class="keyboard" id="keyboard"></div>
-    <p class="ime" id="ime" hidden>IME(日本語入力)がオンになっています。半角英数に切り替えてください。</p>
-    <p class="play-foot"><button type="button" class="link" id="btn-quit">やめる <kbd>Esc</kbd></button></p>
+    <!-- キーボードと IME の注意は、表示中の画面の .slot に移される -->
+    <div class="slot">
+      <p class="ime" id="ime" hidden>IME(日本語入力)がオンになっています。半角英数に切り替えてください。</p>
+      <div class="keyboard" id="keyboard"></div>
+    </div>
+    <p class="play-foot"><button type="button" class="link btn-quit">やめる <kbd>Esc</kbd></button></p>
+  </section>
+
+  <!-- 単語おとし -->
+  <section id="drop" class="screen" hidden>
+    <div class="hud">
+      <div class="hud-item"><span class="hud-label">ライフ</span><span class="hud-num lives" id="d-lives"></span></div>
+      <div class="hud-item"><span class="hud-label">レベル</span><span class="hud-num" id="d-level">1</span></div>
+      <div class="hud-item"><span class="hud-label">スコア</span><span class="hud-num" id="d-score">0</span><span class="hud-unit">点</span></div>
+    </div>
+    <div class="field" id="d-field">
+      <p class="field-msg" id="d-msg" hidden></p>
+    </div>
+    <div class="slot"></div>
+    <p class="play-foot"><button type="button" class="link btn-quit">やめる <kbd>Esc</kbd></button></p>
   </section>
 
   <!-- 結果 -->
   <section id="result" class="screen" hidden>
-    <p class="r-mode">スコアアタック · <span id="r-lang"></span></p>
-    <p class="r-score"><span id="r-score">0</span><small>打</small></p>
+    <p class="r-mode"><span id="r-mode"></span> · <span id="r-lang"></span></p>
+    <p class="r-score"><span id="r-score">0</span><small id="r-unit"></small></p>
     <p class="r-best" id="r-best"></p>
-    <dl class="r-stats">
-      <div><dt>速さ</dt><dd id="r-speed"></dd></div>
-      <div><dt>正確率</dt><dd id="r-acc"></dd></div>
-      <div><dt>ミス</dt><dd id="r-miss"></dd></div>
-      <div><dt>打てたお題</dt><dd id="r-prompts"></dd></div>
-    </dl>
+    <dl class="r-stats" id="r-stats"></dl>
     <div class="r-keys">
       <h2>ミスの多かったキー</h2>
       <div id="r-keys"></div>
@@ -107,6 +119,7 @@
 <script src="js/sound.js"></script>
 <script src="js/keylog.js"></script>
 <script src="js/modes/score.js"></script>
+<script src="js/modes/drop.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

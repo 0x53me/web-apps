@@ -140,6 +140,15 @@
         }
         return 'miss';
       },
+      // key(k) と同じ判定を、状態を変えずに試す(単語おとしで「どの単語を打ち始めたか」を探すのに使う)
+      test(k) {
+        if (idx >= tokens.length) return false;
+        if (ignoreCase) k = k.toLowerCase();
+        const t = tokens[idx];
+        if (t.cands.some(c => c.startsWith(typed + k))) return true;
+        const nx = tokens[idx + 1];
+        return t.cands.includes(typed) && !!nx && nx.cands.some(c => c.startsWith(k));
+      },
       finished() { return idx >= tokens.length; },
       done() { return doneStr + typed; },
       rest() {

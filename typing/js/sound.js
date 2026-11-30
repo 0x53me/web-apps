@@ -34,6 +34,7 @@ const Sound = (() => {
     setEnabled(on) { enabled = on; },
     type() { tone(1800, 0.025, 'square', 0.02); },                                   // 正しく打った
     miss() { tone(140, 0.14, 'sawtooth', 0.05); },                                    // ミス
+    lose() { tone(260, 0.18, 'sawtooth', 0.06); tone(150, 0.3, 'sawtooth', 0.06, 0.12); },   // 単語が下に着いた
     clear() { tone(880, 0.08, 'triangle', 0.06); tone(1320, 0.14, 'triangle', 0.06, 0.06); }, // お題を1つ打ち終えた
     end() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.07, i * 0.09)); }, // 時間切れ
   };
