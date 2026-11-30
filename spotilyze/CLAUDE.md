@@ -16,11 +16,12 @@ Spotify の拡張ストリーミング履歴(`Streaming_History_*.json`)をブ�
 - `js/yearly.js`: 「○年のまとめ」カード(期間がちょうど1年 かつ 絞り込みなし のときだけ表示)
 - `js/compare.js`: 「期間の比較」（集計は analyze.js の `comparePeriods()`。期間 A・B は `state.compare` に持ち、上の「期間」とは別。絞り込み・しきい値は共通）
 - `js/artwork.js`: ジャケ写取得(Spotify oEmbed)。**唯一の外部通信**
+- `js/storage.js`: 「このブラウザに保存する」（IndexedDB）。前処理後のレコードを列ごとの型付き配列＋文字の一覧に詰めて保存（`pack()` / `unpack()`。年月などは `parser.js` の `timeFields()` で計算し直す）。形式を変えたら `FORMAT` を上げる
 - `js/share.js`: 共有用まとめ画像(Canvas 1080×1920)
 - `sample/sample.json`: 架空のダミーデータ(曲IDも架空なので oEmbed の CORS エラーがコンソールに出るのは正常)
 
 ## 守ること
-- **プライバシー最優先**: 履歴データを外部に送らない。外部通信は artwork.js の「表示中の曲ID」だけ。localStorage/Cookie にも保存しない。絞り込み内容を URL に入れない
+- **プライバシー最優先**: 履歴データを外部に送らない。外部通信は artwork.js の「表示中の曲ID」だけ。localStorage/Cookie は使わない。保存は「このブラウザに保存する」にチェックしたときだけ IndexedDB に（最初はオフ・データだけで設定は保存しない・リセットで保存も消す）。絞り込み内容を URL に入れない
 - 通信先や読み込み元を増やすときは CSP と README のプライバシー方針も一緒に直す(増やす前にユーザーに相談)
 - 外部ライブラリは Chart.js 4.4.1(cdnjs + SRI)のみ。追加する場合は先に相談
 - ビルド不要の HTML/CSS/ES Modules。ローカル確認は `npx serve .` などのサーバー経由(ダブルクリックでは動かない)
@@ -36,4 +37,4 @@ Spotify の拡張ストリーミング履歴(`Streaming_History_*.json`)をブ�
 - 返答・コードのコメントは日本語。ユーザーはWeb開発初心者なので、変更内容と確認方法をわかりやすく説明する
 - 仕様があいまいな点は勝手に決めず、おすすめ案を添えて質問する
 - 区切りごとに commit & push(メッセージは `spotilyze: 〜` の形式)
-- 残っているアイデア（未着手）: CSV 書き出し（J）、 IndexedDB での保存(保留中・初期ON/OFFなど未決定)、Web Worker 化、ライトモードのグラフ用に濃い緑
+- 残っているアイデア（未着手）: CSV 書き出し（J）、Web Worker 化、ライトモードのグラフ用に濃い緑

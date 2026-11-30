@@ -81,6 +81,17 @@
         <button id="reset-btn" class="btn btn-ghost" type="button" hidden>データをリセット</button>
       </div>
     </div>
+    <!-- このブラウザに保存（IndexedDB）。最初はチェックなし。チェックしたときだけ保存し、外すと保存を消す -->
+    <div class="save-row">
+      <label class="save-check">
+        <input id="save-check" type="checkbox">
+        このブラウザに保存する（次に開いたとき自動で表示）
+      </label>
+      <p id="save-note" class="save-note" hidden>
+        <span id="save-text"></span>
+        <button id="save-delete" class="btn-link" type="button">保存を削除</button>
+      </p>
+    </div>
     <p id="status" class="status" role="status" aria-live="polite"></p>
     <!-- ファイルごとの読み込み結果（成功/スキップ理由）。<details> は押すと開閉するブラウザ標準の部品で、初期状態は閉じている -->
     <details id="load-details" class="load-details" hidden>

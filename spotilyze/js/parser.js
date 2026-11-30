@@ -62,7 +62,7 @@ export async function parseFiles(files, seenNames, seenKeys, onProgress) {
       if (rec === null) { report.invalid++; continue; }
 
       // 同じ再生が2回入らないように「終了時刻|再生ms|URI」で重複チェック
-      const key = rec.endMs + '|' + rec.ms + '|' + (rec.trackId || rec.episodeId || '');
+      const key = recordKey(rec);
       if (seenKeys.has(key)) { report.duplicate++; continue; }
       seenKeys.add(key);
 
@@ -107,21 +107,9 @@ function normalize(raw, isVideoFile) {
   else if (episodeUri || raw.episode_name) kind = 'podcast';
   else kind = 'other';
 
-  // --- 日本時間への変換 ---
-  // 「終了時刻」：日付の集計（期間フィルター・月別・年別）に使う
-  const end = new Date(endMs + JST_OFFSET_MS);
-  const y = end.getUTCFullYear();
-  const mo = end.getUTCMonth() + 1;
-  const d = end.getUTCDate();
-  // 「開始時刻」= 終了時刻 − 再生時間：ヒートマップ（何時に聴き始めたか）に使う
-  const start = new Date(endMs - ms + JST_OFFSET_MS);
-
   return {
     endMs,                       // 終了時刻（UTCのミリ秒。並べ替え・重複チェック用）
-    y, mo,                       // 年・月（日本時間）
-    date: y * 10000 + mo * 100 + d, // 20240501 のような数値。期間の比較が速い
-    hour: start.getUTCHours(),   // 開始時刻の「時」（0〜23）
-    dow: start.getUTCDay(),      // 開始時刻の曜日（0=日〜6=土）
+    ...timeFields(endMs, ms),    // y, mo, date, hour, dow（日本時間）
     ms,                          // 再生時間（ミリ秒）
     kind,
     // 楽曲の情報
@@ -142,6 +130,31 @@ function normalize(raw, isVideoFile) {
     skipped: raw.skipped === true || raw.reason_end === 'fwdbtn',
   };
   // ※ username / ip_addr_decrypted / user_agent_decrypted はコピーしていない
+}
+
+/**
+ * 終了時刻と再生時間から、日本時間の年・月・日付・開始時刻の「時」・曜日を出す
+ * （保存したデータを読み戻すときにも使うので export している：storage.js）
+ */
+export function timeFields(endMs, ms) {
+  // 「終了時刻」：日付の集計（期間フィルター・月別・年別）に使う
+  const end = new Date(endMs + JST_OFFSET_MS);
+  const y = end.getUTCFullYear();
+  const mo = end.getUTCMonth() + 1;
+  const d = end.getUTCDate();
+  // 「開始時刻」= 終了時刻 − 再生時間：ヒートマップ（何時に聴き始めたか）に使う
+  const start = new Date(endMs - ms + JST_OFFSET_MS);
+  return {
+    y, mo,                          // 年・月
+    date: y * 10000 + mo * 100 + d, // 20240501 のような数値。期間の比較が速い
+    hour: start.getUTCHours(),      // 開始時刻の「時」（0〜23）
+    dow: start.getUTCDay(),         // 開始時刻の曜日（0=日〜6=土）
+  };
+}
+
+/** 重複チェック用のキー「終了時刻|再生ms|曲やエピソードのID」（保存データを読み戻したときも同じキーを作る） */
+export function recordKey(rec) {
+  return rec.endMs + '|' + rec.ms + '|' + (rec.trackId || rec.episodeId || '');
 }
 
 /** "spotify:track:6rqhFgbbKwnb9MLmUQDhG6" → "6rqhFgbbKwnb9MLmUQDhG6" */

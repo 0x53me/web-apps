@@ -21,6 +21,8 @@ import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
 import { buildShareData, renderShareImage } from './share.js';
 import { renderYearCard } from './yearly.js';
 import { renderCompareTable, renderCompareLists } from './compare.js';
+import { isStorageAvailable, saveData, loadData, deleteData } from './storage.js';
+import { recordKey } from './parser.js';
 
 // Chart.js 全体の見た目をページの色に合わせる
 applyChartTheme();
@@ -41,6 +43,8 @@ const state = {
   records: [],            // 前処理済みの全レコード
   seenNames: new Set(),   // 読み込み済みファイル名
   seenKeys: new Set(),    // 読み込み済みレコードのキー（重複除外用）
+  reports: [],            // これまでに読み込んだファイルの結果（このブラウザに保存するときに一緒に保存）
+  savedAt: null,          // このブラウザに保存した時刻（null = 保存していない）
   thresholdSec: 0,        // 「1再生」のしきい値（秒）。初期値 0 = すべての再生を数える
   result: null,           // 最新の集計結果（表示の切り替えではこれを使い回す）
   bounds: null,           // データ全体の最初・最後の日付と、含まれる年
@@ -69,6 +73,10 @@ const el = {
   dropzone: $('dropzone'),
   fileInput: $('file-input'),
   sampleBtn: $('sample-btn'),
+  saveCheck: $('save-check'),
+  saveNote: $('save-note'),
+  saveText: $('save-text'),
+  saveDelete: $('save-delete'),
   resetBtn: $('reset-btn'),
   status: $('status'),
   loadReport: $('load-report'),
@@ -205,9 +213,15 @@ el.sampleBtn.addEventListener('click', async () => {
   }
 });
 
-// 「データをリセット」
-el.resetBtn.addEventListener('click', () => {
+// 「データをリセット」（このブラウザに保存していれば、保存も一緒に消す）
+el.resetBtn.addEventListener('click', async () => {
+  if (state.savedAt !== null) {
+    if (!confirm('このブラウザに保存したデータも削除します。よろしいですか？')) return;
+    if (!(await removeSaved())) return; // 消せなかったときは画面もそのままにする
+  }
+  el.saveCheck.checked = false;
   state.records = [];
+  state.reports = [];
   state.seenNames.clear();
   state.seenKeys.clear();
   state.result = null;
@@ -251,12 +265,9 @@ async function handleFiles(files) {
   // 既存データに追加（何回かに分けてドロップしても1つのデータセットになる）
   // ※ push(...records) は数十万件だとエラーになることがあるので、ループで追加する
   for (const r of records) state.records.push(r);
-  // 同じ曲なのに曲IDが途中で変わっているもの（再発売など）を1曲にまとめる。
-  // 後から追加したファイルに新しいIDがあることもあるので、毎回全レコードでやり直す
-  unifyTrackIds(state.records);
+  for (const r of reports) state.reports.push(r);
 
   renderLoadReport(el.loadReport, reports);
-  updateLoadSummary();
   const okCount = reports.filter(r => r.ok).length;
   const ngCount = reports.length - okCount;
   setStatus(
@@ -264,6 +275,18 @@ async function handleFiles(files) {
     `（今回 成功 ${okCount} / スキップ ${ngCount} ファイル` +
     (ignored ? `、JSON以外の ${ignored} ファイルは無視` : '') + '）'
   );
+  showLoadedData();
+
+  // 「このブラウザに保存する」にチェックがあれば、増えたデータも含めて保存し直す
+  if (el.saveCheck.checked && records.length > 0) await persist();
+}
+
+/** 読み込んだデータ（state.records）でダッシュボードを出す。ファイルを読んだとき・保存データを読み戻したときに共通 */
+function showLoadedData() {
+  // 同じ曲なのに曲IDが途中で変わっているもの（再発売など）を1曲にまとめる。
+  // 後から追加したファイルに新しいIDがあることもあるので、毎回全レコードでやり直す
+  unifyTrackIds(state.records);
+  updateLoadSummary();
 
   if (state.records.length > 0) {
     setupPeriodOptions();
@@ -287,6 +310,105 @@ function updateLoadSummary() {
   el.loadSummary.textContent = `読み込んだファイル：${ok} 個` + (ng ? `（スキップ ${ng} 個）` : '');
   el.loadDetails.hidden = ok + ng === 0;
   el.loadDetails.open = false; // 読み込むたびに閉じた状態に戻す
+}
+
+// ---------- このブラウザに保存（IndexedDB。保存・読み戻しの中身は storage.js） ----------
+
+/** 今のデータを保存する。うまくいったら true */
+async function persist() {
+  setStatus('このブラウザに保存しています…');
+  el.saveCheck.disabled = true;
+  try {
+    state.savedAt = await saveData({ records: state.records, names: [...state.seenNames], reports: state.reports });
+    setStatus(`合計 ${fmtInt(state.records.length)} 件のデータを、このブラウザに保存しました`);
+    return true;
+  } catch (e) {
+    // 容量が足りない・プライベートブラウズで使えない など
+    console.error(e);
+    el.saveCheck.checked = false;
+    setStatus('このブラウザに保存できませんでした（空き容量が足りないか、プライベートブラウズでは使えない可能性があります）');
+    return false;
+  } finally {
+    el.saveCheck.disabled = false;
+    updateSaveNote();
+  }
+}
+
+/** 保存を消す。うまくいったら true（画面のデータはそのまま） */
+async function removeSaved() {
+  try {
+    await deleteData();
+    state.savedAt = null;
+    return true;
+  } catch (e) {
+    console.error(e);
+    setStatus('保存したデータを削除できませんでした。もう一度お試しください');
+    return false;
+  } finally {
+    updateSaveNote();
+  }
+}
+
+/** チェックと「○月○日 ○:○○ に保存済み」の表示を、今の状態に合わせる */
+function updateSaveNote() {
+  const saved = state.savedAt !== null;
+  el.saveCheck.checked = saved || el.saveCheck.checked;
+  el.saveNote.hidden = !saved;
+  if (saved) {
+    const d = new Date(state.savedAt);
+    const hm = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+    el.saveText.textContent = `${d.getMonth() + 1}月${d.getDate()}日 ${hm} に保存済み`;
+  }
+}
+
+// チェックを入れたら、読み込み済みのデータをすぐ保存（まだ無ければ、次に読み込んだときに保存）。外したら保存を消す
+el.saveCheck.addEventListener('change', async () => {
+  if (el.saveCheck.checked) {
+    if (state.records.length > 0) await persist();
+  } else if (state.savedAt !== null) {
+    if (await removeSaved()) setStatus('このブラウザに保存したデータを削除しました（画面のデータはそのままです）');
+    else el.saveCheck.checked = true;
+  }
+});
+
+// 「保存を削除」＝ チェックを外すのと同じ
+el.saveDelete.addEventListener('click', async () => {
+  if (await removeSaved()) {
+    el.saveCheck.checked = false;
+    setStatus('このブラウザに保存したデータを削除しました（画面のデータはそのままです）');
+  }
+});
+
+/** ページを開いたとき：保存したデータがあれば読み戻して、そのままダッシュボードを出す */
+async function restoreSaved() {
+  if (!isStorageAvailable()) {
+    el.saveCheck.disabled = true;
+    el.saveCheck.parentElement.title = 'このブラウザでは保存できません';
+    return;
+  }
+  let data;
+  try {
+    setBusy(true);
+    setStatus('保存したデータを読み込み中…');
+    await nextPaint();
+    data = await loadData();
+  } catch (e) {
+    console.error(e); // 読めないときは、保存なしと同じ扱いにする
+  } finally {
+    setBusy(false);
+  }
+  // 読み込み中に、ユーザーが別のファイルを読み込んでいたら何もしない
+  if (!data || state.records.length > 0) { setStatus(''); return; }
+
+  state.records = data.records;
+  state.reports = data.reports;
+  for (const name of data.names) state.seenNames.add(name);
+  for (const r of state.records) state.seenKeys.add(recordKey(r));
+  state.savedAt = data.savedAt;
+  updateSaveNote();
+  renderLoadReport(el.loadReport, state.reports);
+  setStatus(`このブラウザに保存したデータ（${fmtInt(state.records.length)} 件）を表示しています`);
+  showLoadedData();
 }
 
 // ---------- 期間フィルター ----------
@@ -1280,5 +1402,10 @@ function setBusy(busy) {
   el.status.classList.toggle('is-busy', busy);
   for (const b of [el.sampleBtn, el.resetBtn]) b.disabled = busy;
   el.fileInput.disabled = busy;
+  el.saveCheck.disabled = busy || !isStorageAvailable(); // 保存できないブラウザでは押せないまま
   el.dropzone.setAttribute('aria-busy', String(busy));
 }
+
+// ---------- 起動 ----------
+// 保存したデータがあれば、ページを開いたときに自動で表示する（全部の準備が終わった最後に呼ぶ）
+restoreSaved();
