@@ -744,6 +744,20 @@ button.chip-name {
 }
 .section-head h2 { margin: 0; }
 .section-note { margin: 0; font-size: 0.78rem; color: var(--muted); }
+
+/* 切り替えボタンで1つずつ見せる区画（例：曲のブーム）。中身（.pane）は枠や線を持たず、選んだ1つだけを出す */
+.pane-off { display: none !important; }
+.pane > .section-head { margin-bottom: 10px; }
+/* 中身の見出しは、上の切り替えボタンと同じ名前なので画面には出さない（読み上げソフト用に残す） */
+.pane > .section-head > h2 {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+/* ボタンが4つ並ぶとスマホでははみ出すので、切り替えの中だけ横にスクロールできるようにする */
+.pane-switch { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.pane-switch::-webkit-scrollbar { display: none; }
+.pane-switch button { flex: none; white-space: nowrap; }
+.pane-switch[hidden], .pane-switch button[hidden] { display: none; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* 切り替えボタン群（押されている＝aria-pressed="true" のボタンを強調） */

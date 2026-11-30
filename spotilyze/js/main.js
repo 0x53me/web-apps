@@ -65,6 +65,7 @@ const state = {
   band: null,             // スマホで開いている時間帯のタブ（null = いちばん聴いている時間帯）
   otdMd: null,            // 「○年前の今日」で表示中の月日（1129 のような数値。null = 今日）
   tab: 'overview',        // 開いているタブ：overview / change / tracks / time / habits（URL・保存には入れない）
+  panes: {},              // まとめた区画で選んでいる中身：区画のid → セクションのid（例 'boom-group' → 'comeback-section'）
   // 期間の比較：A・B それぞれ { from, to }（20240101 形式。null = まだ決めていない → 読み込み時に決める）
   compare: { a: null, b: null, type: 'artists' },
 };
@@ -1093,6 +1094,7 @@ el.tabs.addEventListener('click', (e) => {
  * 絞り込みなどで中身が1つも無くなったタブはボタンごと隠し、選んでいたタブが無くなったら「概要」に戻す
  */
 function applyTab() {
+  applyPaneGroups(); // まとめた区画の中身を先に決める（中身が1つも無い区画は隠れる → タブの判定に使う）
   const sections = [...el.dashMain.querySelectorAll(':scope > [data-tab]')];
   const filled = new Set(sections.filter(s => !s.hidden).map(s => s.dataset.tab)); // 中身のあるタブ
   if (!filled.has(state.tab)) state.tab = 'overview';
@@ -1110,6 +1112,38 @@ function applyTab() {
     if (!off && !s.hidden && !first) first = s;
   }
   first?.classList.add('is-tab-first');
+}
+
+// ---------- 切り替えボタンで1つずつ見せる区画（.pane-group） ----------
+// 例：「曲のブーム」＝ ハマった曲 / 再ブーム / リピート / 一気聴き。
+// 中のセクション（.pane）を出すか隠すか（hidden）は今までどおり render() が決め、ここでは「どれを見せるか」だけを決める。
+el.dashMain.addEventListener('click', (e) => {
+  const btn = e.target.closest('.pane-switch button[data-pane]');
+  if (!btn) return;
+  const group = btn.closest('.pane-group');
+  state.panes[group.id] = btn.dataset.pane;
+  applyPaneGroups(); // 隠れていたグラフは、見えた時点で Chart.js が自動で今の幅に合わせる
+});
+
+/**
+ * 各区画で、選んだ中身だけを見せる。選んでいたものが絞り込みなどで無くなったら、出せるものの先頭にする。
+ * 出せるものが1つも無い区画は区画ごと隠す。ボタンが1つだけになったら切り替えは要らないので隠す
+ */
+function applyPaneGroups() {
+  for (const group of el.dashMain.querySelectorAll('.pane-group')) {
+    const panes = [...group.querySelectorAll(':scope > .pane')];
+    const available = panes.filter(p => !p.hidden);
+    group.hidden = available.length === 0;
+    if (group.hidden) continue;
+    let pick = available.find(p => p.id === state.panes[group.id]) ?? available[0];
+    for (const p of panes) p.classList.toggle('pane-off', p !== pick);
+    const sw = group.querySelector('.pane-switch');
+    for (const b of sw.querySelectorAll('button[data-pane]')) {
+      b.hidden = !available.some(p => p.id === b.dataset.pane);
+      b.setAttribute('aria-pressed', String(b.dataset.pane === pick.id));
+    }
+    sw.hidden = available.length < 2;
+  }
 }
 
 /** 固定ヘッダー（と、タブレット幅の固定バー）の高さ。スクロール位置の調整に使う */
