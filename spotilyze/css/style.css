@@ -225,31 +225,6 @@ h2 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 600; letter-spacing: -0.0
 .dropzone.is-compact .dropzone-title { font-size: 0.85rem; font-weight: 400; color: var(--muted); }
 .dropzone.is-compact .upload-buttons { margin-top: 6px; }
 
-/* ---------- 目次（ファイル選択の下） ---------- */
-/* 線画アイコン＋文字の控えめなボタンを横に並べる。狭い画面では2列（6個 → 3段） */
-.toc { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; }
-.toc[hidden] { display: none; }
-.toc-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.88rem;
-  font-weight: 500;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: border-color 0.15s, background 0.15s;
-}
-.toc-link:hover { background: var(--surface-2); border-color: var(--border-strong); }
-.toc-link[hidden] { display: none; }
-.toc-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-
 /* 「このブラウザに保存する」のチェックと、保存済みのお知らせ */
 .save-row { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 16px; font-size: 0.85rem; color: var(--muted); }
 .save-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
@@ -338,9 +313,52 @@ h2 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 600; letter-spacing: -0.0
 /* ---------- ダッシュボード ---------- */
 #dashboard { display: grid; gap: 16px; }
 .dash-main { display: grid; gap: 0; }   /* 分析結果の区画を縦に並べる列（区切りは各区画の上の線） */
-/* 列のいちばん上の区画には線を引かない（年まとめが非表示のときは、次の見出しカードがいちばん上） */
-.dash-main > .card:first-child,
-.dash-main > [hidden]:first-child + .card { border-top: 0; padding-top: 8px; }
+/* タブの中でいちばん上に見えている区画には線を引かない（どれが一番上かは main.js の applyTab() が決める） */
+.dash-main > .card.is-tab-first { border-top: 0; padding-top: 8px; }
+/* 選んでいないタブのセクションは見せない */
+.dash-main > .tab-off { display: none !important; }
+
+/* ---------- タブ（概要 / 変化 / 曲の記録 / 日と時間 / 聴き方） ---------- */
+/* 下線で今のタブを示すフラットなタブ。ヘッダーのすぐ下に固定する */
+.dash-tabs {
+  position: sticky;
+  top: var(--header-h);
+  z-index: 9;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;              /* 入りきらない幅では横にスクロール */
+  scrollbar-width: none;
+  margin-bottom: 8px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.dash-tabs::-webkit-scrollbar { display: none; }
+.dash-tabs button {
+  flex: 1 0 auto;                /* スマホでは5つで横幅いっぱいに */
+  appearance: none;
+  margin: 0 0 -1px;              /* 下線をタブの並びの線に重ねる */
+  padding: 12px 10px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dash-tabs button:hover { color: var(--text); }
+.dash-tabs button[aria-pressed="true"] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+.dash-tabs button[hidden] { display: none; }
+.dash-tabs button:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+@media (min-width: 720px) {
+  .dash-tabs button { flex: 0 0 auto; padding: 12px 16px 10px; font-size: 0.95rem; }
+}
+/* 720〜1023px は条件バーも上に固定されているので、そのすぐ下に（条件バーの高さは main.js が --controls-h に入れる） */
+@media (min-width: 720px) and (max-width: 1023.98px) {
+  .dash-tabs { top: calc(var(--header-h) + 8px + var(--controls-h, 56px)); }
+}
 /* Grid の子要素は「中身の幅より縮まない」のが初期設定。
    それだとヒートマップ等の広い中身にカードごと押し広げられ、スマホで横にはみ出すので、縮めるのを許可する */
 main > *, #dashboard > *, .dash-main > *, .two-col > * { min-width: 0; }
@@ -1112,9 +1130,6 @@ button.rank-title:disabled:hover { color: var(--text); text-decoration: none; }
   /* 「出会った曲」は曲名が長いので、3つの箱の下に横いっぱいで置く */
   .artist-facts .fact-track { grid-column: 1 / -1; }
   .artist-facts .fact-track dd { margin-top: 6px; }
-  /* 広い画面では3等分せず、左から必要な幅だけで並べる */
-  .toc { display: flex; flex-wrap: wrap; }
-  .toc-link { padding: 6px 14px; }
 
   /* PCでは条件が常に見えるので、ハンバーガー・暗い幕・パネルの見出しは不要（見出しは下の広い画面用で復活） */
   .menu-btn, .drawer-backdrop { display: none !important; }

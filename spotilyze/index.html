@@ -100,104 +100,6 @@
     </details>
   </section>
 
-  <!-- ===== 目次：押すと各セクションへスクロールする（データ読み込み後だけ表示） ===== -->
-  <!-- href="#..." はページ内リンク。JS では固定ヘッダーに隠れないよう位置を調整してスクロールする -->
-  <nav id="toc" class="toc" aria-label="目次" hidden>
-    <a href="#ranking-section" id="toc-ranking" class="toc-link">
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
-      ランキング
-    </a>
-    <a href="#timeline-section" class="toc-link">
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>
-      推移
-    </a>
-    <a href="#compare-section" class="toc-link">
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M17 4v16M3 8l4-4 4 4M13 16l4 4 4-4"/></svg>
-      期間の比較
-    </a>
-    <!-- 「順位の移り変わり」は絞り込み中・1年分しかないときは無いので、JS で隠す -->
-    <a href="#bump-section" id="toc-bump" class="toc-link" hidden>
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>
-      順位の変化
-    </a>
-    <a href="#yeartop-section" id="toc-yeartop" class="toc-link" hidden>
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 4v4M8 10v4M8 16v4"/></svg>
-      年ごとの1位
-    </a>
-    <!-- 「好みの広さ」は絞り込み中は無いので、JS で隠す（「出会い」は読み込み後に JS で表示） -->
-    <a href="#journey-section" id="toc-journey" class="toc-link" hidden>
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l4-5 4 3 6-8"/><circle cx="5" cy="16" r="1.5"/></svg>
-      出会い
-    </a>
-    <a href="#diversity-section" id="toc-diversity" class="toc-link" hidden>
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/></svg>
-      好みの広さ
-    </a>
-    <!-- 「ハマった曲」「再ブーム」は曲で絞り込み中は無いので、JS で隠す -->
-    <a href="#streak-section" id="toc-streak" class="toc-link" hidden>
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>
-      聴き続けている
-    </a>
-    <a href="#onehit-section" id="toc-onehit" class="toc-link" hidden>
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
-      1曲集中
-    </a>
-    <a href="#obsession-section" id="toc-obsession" class="toc-link">
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
-      ハマった曲
-    </a>
-    <a href="#comeback-section" id="toc-comeback" class="toc-link">
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>
-      再ブーム
-    </a>
-    <a href="#repeat-section" id="toc-repeat" class="toc-link" hidden>
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3M11 10h1v5"/></svg>
-      リピート
-    </a>
-    <a href="#binge-section" id="toc-binge" class="toc-link" hidden>
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>
-      一気聴き
-    </a>
-    <a href="#calendar-section" class="toc-link">
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-      聴いた日
-    </a>
-    <a href="#best-section" id="toc-best" class="toc-link" hidden>
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.5 6 .9-4.35 4.2 1 6L12 16.8l-5.35 2.8 1-6L3.3 9.4l6-.9z"/></svg>
-      自己ベスト
-    </a>
-    <a href="#mile-section" id="toc-mile" class="toc-link" hidden>
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>
-      マイルストーン
-    </a>
-    <a href="#otd-section" class="toc-link">
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 14v3"/></svg>
-      ○年前の今日
-    </a>
-    <a href="#heatmap-section" class="toc-link">
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-      聴く時間帯
-    </a>
-    <!-- 「時間帯ごとのトップ曲」は曲で絞り込み中は無いので、JS で隠す -->
-    <a href="#band-section" id="toc-band" class="toc-link">
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/><circle cx="12" cy="12" r="4"/></svg>
-      時間帯の曲
-    </a>
-    <a href="#behavior-section" class="toc-link">
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
-      聴き方のクセ
-    </a>
-    <!-- 「最後まで聴いた曲」は曲で絞り込み中は無いので、JS で隠す -->
-    <a href="#complete-section" id="toc-complete" class="toc-link">
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
-      最後まで聴いた曲
-    </a>
-    <a href="#selfpick-section" id="toc-selfpick" class="toc-link" hidden>
-      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5a2 2 0 0 1 4 0v6M13 10a2 2 0 0 1 4 0v3a7 7 0 0 1-7 7 6 6 0 0 1-5-3l-2-4a1.5 1.5 0 0 1 2.6-1.5L7 13V8a2 2 0 0 1 2-2"/></svg>
-      選んで聴く曲
-    </a>
-  </nav>
-
   <!-- ===== データ未読み込み時の案内 ===== -->
   <section id="guide" class="guide">
     <!-- 4つの機能紹介：枠のない4列＋小さな線画アイコン -->
@@ -292,16 +194,26 @@
     <!-- 分析結果の本体（PC の広い画面では、条件パネルの右側の列になる） -->
     <div class="dash-main">
 
+    <!-- タブ：押すと、下のセクションのうち同じ data-tab のものだけを見せる（ヘッダーのすぐ下に固定）。
+         中身が無くなったタブ（例：曲で絞り込み中の「曲の記録」）は JS で隠す -->
+    <nav id="tabs" class="dash-tabs" aria-label="表示する内容">
+      <button type="button" data-tab="overview" aria-pressed="true">概要</button>
+      <button type="button" data-tab="change" aria-pressed="false">変化</button>
+      <button type="button" data-tab="tracks" aria-pressed="false">曲の記録</button>
+      <button type="button" data-tab="time" aria-pressed="false">日と時間</button>
+      <button type="button" data-tab="habits" aria-pressed="false">聴き方</button>
+    </nav>
+
     <!-- 期間で1年を選んでいるとき（絞り込みなし）だけ出る「○年のまとめ」。中身は yearly.js で作る -->
-    <section id="year-card" class="card year-card" hidden></section>
+    <section id="year-card" data-tab="overview" class="card year-card" hidden></section>
 
     <!-- アーティスト・曲で絞り込んでいるときだけ出る見出しカード -->
     <section id="artist-card" class="card artist-card" hidden></section>
 
-    <div id="summary" class="summary-grid"></div>
+    <div id="summary" data-tab="overview" class="summary-grid"></div>
 
     <!-- ランキング（曲で絞り込んでいるときは1曲しかないので隠す。名前を押すとさらに絞り込める） -->
-    <section class="card" id="ranking-section">
+    <section class="card" id="ranking-section" data-tab="overview">
       <div class="section-head">
         <h2>ランキング</h2>
         <div class="toolbar">
@@ -330,7 +242,7 @@
     </section>
 
     <!-- 時系列 -->
-    <section class="card" id="timeline-section">
+    <section class="card" id="timeline-section" data-tab="overview">
       <div class="section-head">
         <h2>推移</h2>
         <div class="toolbar">
@@ -354,7 +266,7 @@
     </section>
 
     <!-- 期間の比較：ここで選んだ2つの期間（A・B）を並べる。上の「期間」とは別に選べる。中身は compare.js で作る -->
-    <section class="card" id="compare-section">
+    <section class="card" id="compare-section" data-tab="change">
       <div class="section-head">
         <h2>期間の比較</h2>
         <div class="toolbar">
@@ -394,7 +306,7 @@
     </section>
 
     <!-- 順位の移り変わり：上位5組のアーティストの、年ごとの順位（絞り込み中・1年分しかないときは隠す） -->
-    <section class="card" id="bump-section" hidden>
+    <section class="card" id="bump-section" data-tab="change" hidden>
       <div class="section-head">
         <h2>順位の移り変わり</h2>
         <p class="section-note" id="bump-note"></p>
@@ -407,7 +319,7 @@
     </section>
 
     <!-- 年ごとの1位：各年でいちばん聴いた曲・アーティスト（期間・絞り込みに合わせる。曲で絞り込み中・2年未満は隠す） -->
-    <section class="card" id="yeartop-section" hidden>
+    <section class="card" id="yeartop-section" data-tab="change" hidden>
       <div class="section-head">
         <h2>年ごとの1位</h2>
         <p class="section-note" id="yeartop-note"></p>
@@ -417,7 +329,7 @@
 
     <!-- ○○との出会い：上位10件の、初めて聴いた日・最初の曲・月別の再生回数。
          アーティスト／曲／アルバムを切り替え（絞り込み中は、絞り込んだものより下の階層だけ選べる。JS で出し分け） -->
-    <section class="card" id="journey-section" hidden>
+    <section class="card" id="journey-section" data-tab="change" hidden>
       <div class="section-head">
         <h2 id="journey-title">アーティストとの出会い</h2>
         <div class="toolbar">
@@ -433,7 +345,7 @@
     </section>
 
     <!-- 好みの広さ：年ごとに、上位10組が再生回数の何%を占めたか（絞り込み中・1年分しかないときは隠す） -->
-    <section class="card" id="diversity-section" hidden>
+    <section class="card" id="diversity-section" data-tab="change" hidden>
       <div class="section-head">
         <h2>好みの広さ</h2>
         <p class="section-note">上位10組のアーティストが、その年の再生回数の何%を占めたか（高いほど決まった人ばかり、低いほどいろいろ聴いた年）</p>
@@ -445,7 +357,7 @@
     </section>
 
     <!-- 聴き続けているアーティスト：「3回以上聴いた月」がいちばん長く続いた期間（データ全体。絞り込み中は隠す） -->
-    <section class="card" id="streak-section" hidden>
+    <section class="card" id="streak-section" data-tab="change" hidden>
       <div class="section-head">
         <h2>聴き続けているアーティスト</h2>
         <p class="section-note">3回以上聴いた月が、何か月続けて途切れなかったか（期間に関係なくデータ全体で判定。データの最後の月はまだ途中のことがあるので、その前の月まで続いていれば「継続中」）</p>
@@ -453,17 +365,8 @@
       <ol id="streak" class="ranking"></ol>
     </section>
 
-    <!-- 1曲集中のアーティスト：再生の80%以上が1曲だけのアーティスト（絞り込み中は隠す） -->
-    <section class="card" id="onehit-section" hidden>
-      <div class="section-head">
-        <h2>1曲集中のアーティスト</h2>
-        <p class="section-note">この期間に10回以上聴いたアーティストのうち、再生の80%以上が1曲だけの人（回数の多い順）</p>
-      </div>
-      <ol id="onehit" class="ranking"></ol>
-    </section>
-
     <!-- ハマった曲：曲ごとに「いちばん集中して聴いた30日間」の回数で並べる（曲で絞り込み中は隠す） -->
-    <section class="card" id="obsession-section">
+    <section class="card" id="obsession-section" data-tab="tracks">
       <div class="section-head">
         <h2>ハマった曲</h2>
         <p class="section-note" id="obsession-note"></p>
@@ -472,7 +375,7 @@
     </section>
 
     <!-- 再ブーム：半年以上聴かなかったあと、また聴き始めた曲（曲で絞り込み中は隠す） -->
-    <section class="card" id="comeback-section">
+    <section class="card" id="comeback-section" data-tab="tracks">
       <div class="section-head">
         <h2>再ブーム</h2>
         <p class="section-note" id="comeback-note"></p>
@@ -481,7 +384,7 @@
     </section>
 
     <!-- 連続リピート記録：同じ曲を別の曲を挟まずに続けて聴いた回数（曲で絞り込み中は隠す） -->
-    <section class="card" id="repeat-section" hidden>
+    <section class="card" id="repeat-section" data-tab="tracks" hidden>
       <div class="section-head">
         <h2>連続リピート記録</h2>
         <p class="section-note">同じ曲を、別の曲を挟まずに続けて聴いた回数（曲ごとにいちばん長い記録。時間があいても、間に別の曲が無ければ続いているとみなす）</p>
@@ -490,7 +393,7 @@
     </section>
 
     <!-- 一気に聴いたアルバム：同じアルバムの違う曲を5曲以上続けて聴いた回数（曲で絞り込み中は隠す） -->
-    <section class="card" id="binge-section" hidden>
+    <section class="card" id="binge-section" data-tab="tracks" hidden>
       <div class="section-head">
         <h2>一気に聴いたアルバム</h2>
         <p class="section-note">同じアルバムの違う曲を、別のアルバムの曲を挟まずに5曲以上続けて聴いたら1回（同じ曲のリピートは1曲と数える）。回数の多い順</p>
@@ -498,8 +401,17 @@
       <ol id="binge" class="ranking"></ol>
     </section>
 
+    <!-- 1曲集中のアーティスト：再生の80%以上が1曲だけのアーティスト（絞り込み中は隠す） -->
+    <section class="card" id="onehit-section" data-tab="tracks" hidden>
+      <div class="section-head">
+        <h2>1曲集中のアーティスト</h2>
+        <p class="section-note">この期間に10回以上聴いたアーティストのうち、再生の80%以上が1曲だけの人（回数の多い順）</p>
+      </div>
+      <ol id="onehit" class="ranking"></ol>
+    </section>
+
     <!-- 聴いた日：1年ぶんのカレンダー（GitHub の草のようなマス目） -->
-    <section class="card" id="calendar-section">
+    <section class="card" id="calendar-section" data-tab="time">
       <div class="section-head">
         <h2>聴いた日</h2>
         <div class="year-nav" role="group" aria-label="表示する年">
@@ -518,7 +430,7 @@
     </section>
 
     <!-- 自己ベスト：期間・絞り込みの中での4つの記録 -->
-    <section class="card" id="best-section" hidden>
+    <section class="card" id="best-section" data-tab="time" hidden>
       <div class="section-head">
         <h2>自己ベスト</h2>
         <p class="section-note">この期間・絞り込みの中での記録</p>
@@ -527,7 +439,7 @@
     </section>
 
     <!-- マイルストーン：初めての再生・100回目・通算10時間・100曲目…（期間に関係なく全データ。絞り込みには合わせる） -->
-    <section class="card" id="mile-section" hidden>
+    <section class="card" id="mile-section" data-tab="time" hidden>
       <div class="section-head">
         <h2>マイルストーン</h2>
         <p class="section-note">データの最初から数えて、節目に届いた再生（期間に関係なくデータ全体。絞り込みには合わせる。通算時間はポッドキャストなども含む）</p>
@@ -536,7 +448,7 @@
     </section>
 
     <!-- ○年前の今日：ある月日に、年ごとに何を聴いていたか（期間に関係なく全データ。絞り込みには合わせる） -->
-    <section class="card" id="otd-section">
+    <section class="card" id="otd-section" data-tab="time">
       <div class="section-head">
         <h2>○年前の今日</h2>
         <div class="year-nav" role="group" aria-label="表示する日付">
@@ -551,7 +463,7 @@
     </section>
 
     <!-- 習慣：曜日×時間帯ヒートマップ -->
-    <section class="card" id="heatmap-section">
+    <section class="card" id="heatmap-section" data-tab="time">
       <div class="section-head">
         <h2>聴く時間帯</h2>
         <p class="section-note">曜日 × 開始時刻（日本時間）ごとの再生時間</p>
@@ -566,7 +478,7 @@
     </section>
 
     <!-- 時間帯ごとのトップ曲：朝・昼・夜・深夜（曲で絞り込み中は隠す）。PC は列を並べ、スマホはタブで切り替え -->
-    <section class="card" id="band-section">
+    <section class="card" id="band-section" data-tab="time">
       <div class="section-head">
         <h2>時間帯ごとのトップ曲</h2>
         <div class="segmented col-tabs" id="band-tabs" role="group" aria-label="時間帯"></div>
@@ -576,7 +488,7 @@
     </section>
 
     <!-- 行動 -->
-    <section class="card" id="behavior-section">
+    <section class="card" id="behavior-section" data-tab="habits">
       <div class="section-head">
         <h2>聴き方のクセ</h2>
         <p class="section-note">楽曲のみで集計（プラットフォームは全種別）</p>
@@ -606,7 +518,7 @@
     </section>
 
     <!-- 最後まで聴いた曲：10回以上聴いた曲を、最後まで再生された割合の高い順に（曲で絞り込み中は隠す） -->
-    <section class="card" id="complete-section">
+    <section class="card" id="complete-section" data-tab="tracks">
       <div class="section-head">
         <h2>最後まで聴いた曲</h2>
         <p class="section-note" id="complete-note"></p>
@@ -615,7 +527,7 @@
     </section>
 
     <!-- 自分で選んで聴く曲：曲を押した・再生ボタンで始めた回数の多い順（曲で絞り込み中・始まり方の記録が無いデータでは隠す） -->
-    <section class="card" id="selfpick-section" hidden>
+    <section class="card" id="selfpick-section" data-tab="tracks" hidden>
       <div class="section-head">
         <h2>自分で選んで聴く曲</h2>
         <p class="section-note">おまかせで流れてきたのではなく、自分で曲を押したり再生ボタンで始めたりした回数の多い順（右は、始まり方の記録がある再生のうち自分で選んだ割合）</p>

@@ -64,6 +64,7 @@ const state = {
   calendarYear: null,     // カレンダーで表示中の年（null = 期間内でいちばん新しい年）
   band: null,             // スマホで開いている時間帯のタブ（null = いちばん聴いている時間帯）
   otdMd: null,            // 「○年前の今日」で表示中の月日（1129 のような数値。null = 今日）
+  tab: 'overview',        // 開いているタブ：overview / change / tracks / time / habits（URL・保存には入れない）
   // 期間の比較：A・B それぞれ { from, to }（20240101 形式。null = まだ決めていない → 読み込み時に決める）
   compare: { a: null, b: null, type: 'artists' },
 };
@@ -86,6 +87,8 @@ const el = {
   guide: $('guide'),
   hero: $('hero'),
   dashboard: $('dashboard'),
+  dashMain: document.querySelector('.dash-main'),
+  tabs: $('tabs'),
   threshold: $('threshold'),
   summary: $('summary'),
   rankType: $('rank-type'),
@@ -112,11 +115,6 @@ const el = {
   shareBtn: $('share-btn'),
   shareDialog: $('share-dialog'),
   rankingSection: $('ranking-section'),
-  toc: $('toc'),
-  tocRanking: $('toc-ranking'),
-  tocBump: $('toc-bump'),
-  tocObsession: $('toc-obsession'),
-  tocComeback: $('toc-comeback'),
   obsessionSection: $('obsession-section'),
   obsessionNote: $('obsession-note'),
   obsession: $('obsession'),
@@ -126,32 +124,23 @@ const el = {
   completeSection: $('complete-section'),
   completeNote: $('complete-note'),
   complete: $('complete'),
-  tocComplete: $('toc-complete'),
   bestSection: $('best-section'),
   bestGrid: $('best-grid'),
-  tocBest: $('toc-best'),
   streakSection: $('streak-section'),
   streak: $('streak'),
-  tocStreak: $('toc-streak'),
   onehitSection: $('onehit-section'),
   onehit: $('onehit'),
-  tocOnehit: $('toc-onehit'),
   mileSection: $('mile-section'),
   mile: $('mile'),
-  tocMile: $('toc-mile'),
   repeatSection: $('repeat-section'),
   repeat: $('repeat'),
-  tocRepeat: $('toc-repeat'),
   bingeSection: $('binge-section'),
   binge: $('binge'),
-  tocBinge: $('toc-binge'),
   selfpickSection: $('selfpick-section'),
   selfpick: $('selfpick'),
-  tocSelfpick: $('toc-selfpick'),
   yeartopSection: $('yeartop-section'),
   yeartop: $('yeartop'),
   yeartopNote: $('yeartop-note'),
-  tocYeartop: $('toc-yeartop'),
   startBar: $('start-bar'),
   startLegend: $('start-legend'),
   startYears: $('start-years'),
@@ -159,7 +148,6 @@ const el = {
   bandSection: $('band-section'),
   bandTabs: $('band-tabs'),
   bandGrid: $('band-grid'),
-  tocBand: $('toc-band'),
   otdList: $('otd-list'),
   otdLabel: $('otd-label'),
   otdPrev: $('otd-prev'),
@@ -170,11 +158,9 @@ const el = {
   journeyTitle: $('journey-title'),
   journeyType: $('journey-type'),
   journeyNote: $('journey-note'),
-  tocJourney: $('toc-journey'),
   diversitySection: $('diversity-section'),
   diversityChart: $('diversity-chart'),
   diversityTable: $('diversity-table'),
-  tocDiversity: $('toc-diversity'),
   controls: $('controls'),
   menuBtn: $('menu-btn'),
   menuDot: $('menu-dot'),
@@ -490,6 +476,8 @@ el.periodYear.addEventListener('change', () => {
   // （アーティストなどで絞り込み中はまとめが出ないので、何もしない）
   if (!el.yearCard.hidden) {
     closeDrawer(); // スマホでは条件パネルを閉じて、まとめが見えるようにする
+    state.tab = 'overview'; // まとめは「概要」タブにあるので、そこへ切り替える
+    applyTab();
     scrollToSection(el.yearCard);
   }
 });
@@ -1082,26 +1070,71 @@ window.matchMedia('(min-width: 720px)').addEventListener('change', (e) => { if (
 // 「画像で共有」を押したら、パネルを閉じてからプレビューを出す
 el.shareBtn.addEventListener('click', closeDrawer);
 
-// ---------- 目次 ----------
-// 目次のリンクを押したら、そのセクションの見出しが「固定ヘッダー（と、タブレット幅の固定バー）」の
-// すぐ下に来るようにスクロールする。ふつうのページ内リンクだと見出しがヘッダーの裏に隠れるため。
-// （URL に #ranking-section などを付けないので、戻るボタンの動きも今までどおり）
-el.toc.addEventListener('click', (e) => {
-  const link = e.target.closest('a.toc-link');
-  if (!link) return;
-  const target = document.querySelector(link.getAttribute('href'));
-  if (!target) return;
-  e.preventDefault();
-  scrollToSection(target);
+// ---------- タブ（概要 / 変化 / 曲の記録 / 日と時間 / 聴き方） ----------
+// 各セクションには index.html で data-tab="…" を付けてあり、選んだタブのセクションだけを見せる。
+// 絞り込みの見出しカード（#artist-card）は data-tab を付けていないので、どのタブでも上に出る。
+// 選んだタブは state.tab にだけ持つ（URL や保存には入れない。次に開いたときは「概要」から）
+el.tabs.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-tab]');
+  if (!btn) return;
+  if (btn.dataset.tab !== state.tab) { // 今のタブをもう一度押したときは、先頭に戻るだけ
+    state.tab = btn.dataset.tab;
+    applyTab();
+    // 「聴いた日」のカレンダーは、見えていないあいだは横スクロールの位置を計算できないので、ここで合わせる
+    if (state.tab === 'time') scrollCalendarToLatest(el.calScroll, el.calendar);
+  }
+  // 下までスクロールしていたら、タブの先頭まで戻す（切り替えたことがわかるように、なめらかにはしない）
+  const top = tabTop();
+  if (window.scrollY > top) window.scrollTo({ top, behavior: 'auto' });
 });
 
-/** セクションの上端が、固定ヘッダー（と、タブレット幅の固定バー）のすぐ下に来るようにスクロールする */
-function scrollToSection(target) {
-  let offset = document.querySelector('.site-header').offsetHeight + 12;
+/**
+ * 選んでいるタブのセクションだけを見せる（render() のたびに呼ぶ）
+ * 絞り込みなどで中身が1つも無くなったタブはボタンごと隠し、選んでいたタブが無くなったら「概要」に戻す
+ */
+function applyTab() {
+  const sections = [...el.dashMain.querySelectorAll(':scope > [data-tab]')];
+  const filled = new Set(sections.filter(s => !s.hidden).map(s => s.dataset.tab)); // 中身のあるタブ
+  if (!filled.has(state.tab)) state.tab = 'overview';
+  for (const b of el.tabs.querySelectorAll('button[data-tab]')) {
+    b.hidden = !filled.has(b.dataset.tab);
+    b.setAttribute('aria-pressed', String(b.dataset.tab === state.tab));
+  }
+  // いちばん上に見えている区画には、上の区切り線を引かない（CSS の .is-tab-first）
+  let first = el.artistCard.hidden ? null : el.artistCard;
+  el.artistCard.classList.remove('is-tab-first');
+  for (const s of sections) {
+    const off = s.dataset.tab !== state.tab;
+    s.classList.toggle('tab-off', off);
+    s.classList.remove('is-tab-first');
+    if (!off && !s.hidden && !first) first = s;
+  }
+  first?.classList.add('is-tab-first');
+}
+
+/** 固定ヘッダー（と、タブレット幅の固定バー）の高さ。スクロール位置の調整に使う */
+function stickyOffset() {
+  let offset = document.querySelector('.site-header').offsetHeight;
   // 720〜1023px では条件バーも上に固定されているので、その高さも足す
   if (window.matchMedia('(min-width: 720px) and (max-width: 1023.98px)').matches) {
     offset += el.controls.offsetHeight + 8;
   }
+  return offset;
+}
+
+/** タブの並びが固定位置にくっつく直前のスクロール位置（＝タブの中身の先頭） */
+function tabTop() {
+  return Math.max(0, el.dashMain.getBoundingClientRect().top + window.scrollY - stickyOffset());
+}
+
+// 720〜1023px では、タブの並びを条件バーのすぐ下に固定するので、条件バーの高さを CSS に教える
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--controls-h', el.controls.offsetHeight + 'px');
+}).observe(el.controls);
+
+/** セクションの上端が、固定ヘッダー・タブの並び（と、タブレット幅の固定バー）のすぐ下に来るようにスクロールする */
+function scrollToSection(target) {
+  const offset = stickyOffset() + el.tabs.offsetHeight + 12;
   const top = target.getBoundingClientRect().top + window.scrollY - offset;
   // 「視差効果を減らす」設定の人には、なめらかスクロールをしない
   const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1143,6 +1176,12 @@ function update() {
 
 /** 集計結果（state.result）を画面に描く。集計はしないので、色の切り替え時などにも使える */
 function render() {
+  renderSections();
+  applyTab(); // 絞り込みで隠れたセクションに合わせて、タブを出し分ける
+}
+
+/** 各セクションを描く（隠す・出すもここで決める） */
+function renderSections() {
   const res = state.result;
   updateControlsSummary();
   // 見出しカード：絞り込み中のときだけ。段が重なっているときは、いちばん下の段（曲 › アルバム › アーティスト の順）を出す
@@ -1171,7 +1210,6 @@ function render() {
   renderSummary(el.summary, res.summary, state.thresholdSec);
   // 曲で絞り込み中は1曲しかないので、ランキングは隠す
   el.rankingSection.hidden = state.track !== null;
-  el.tocRanking.hidden = el.rankingSection.hidden; // 目次の「ランキング」も一緒に隠す
   drawRanking();
   drawTimeline();
   drawCompare();
@@ -1182,11 +1220,7 @@ function render() {
   // ハマった曲・再ブーム：曲で絞り込み中は1曲しかないので隠す（目次のリンクも一緒に）
   const oneTrack = state.track !== null;
   // 最後まで聴いた曲も同じ（1曲だけなら、その曲の割合は見出しカード・サマリーでわかる）
-  for (const [section, toc] of [[el.obsessionSection, el.tocObsession], [el.comebackSection, el.tocComeback],
-                                [el.completeSection, el.tocComplete]]) {
-    section.hidden = oneTrack;
-    toc.hidden = oneTrack;
-  }
+  for (const section of [el.obsessionSection, el.comebackSection, el.completeSection]) section.hidden = oneTrack;
   if (!oneTrack) {
     renderObsessions(el.obsession, el.obsessionNote, res.obsessions, isArtworkEnabled());
     renderComebacks(el.comeback, el.comebackNote, res.comebacks, isArtworkEnabled());
@@ -1198,7 +1232,6 @@ function render() {
 
   // 時間帯ごとのトップ曲：曲で絞り込み中は隠す。アーティストかアルバムで絞り込み中は、アーティストの一覧は1組だけなので出さない
   el.bandSection.hidden = !res.timeBands;
-  el.tocBand.hidden = el.bandSection.hidden;
   if (res.timeBands) {
     // スマホで最初に開くタブ：まだ選んでいなければ、いちばん聴いている時間帯
     const busiest = res.timeBands.reduce((a, b) => (b.ms > a.ms ? b : a)).key;
@@ -1212,36 +1245,28 @@ function render() {
 
   // 自己ベスト：データがあれば出す（絞り込み中も、その中での記録を出す）
   el.bestSection.hidden = !res.bests;
-  el.tocBest.hidden = el.bestSection.hidden;
   if (res.bests) renderBests(el.bestGrid, res.bests);
 
   // 聴き続けているアーティスト・1曲集中のアーティスト：絞り込みなしのときだけ
   el.streakSection.hidden = !res.streaks;
-  el.tocStreak.hidden = el.streakSection.hidden;
   if (res.streaks) { renderStreaks(el.streak, res.streaks, isArtworkEnabled()); hydrateArtwork(el.streak); }
   el.onehitSection.hidden = !res.oneHits;
-  el.tocOnehit.hidden = el.onehitSection.hidden;
   if (res.oneHits) { renderOneHits(el.onehit, res.oneHits, isArtworkEnabled()); hydrateArtwork(el.onehit); }
 
   // マイルストーン（データがあれば出す）・連続リピート記録（曲で絞り込み中は隠す）
   el.mileSection.hidden = !res.milestones;
-  el.tocMile.hidden = el.mileSection.hidden;
   if (res.milestones) { renderMilestones(el.mile, res.milestones, isArtworkEnabled()); hydrateArtwork(el.mile); }
   el.repeatSection.hidden = !res.repeats;
-  el.tocRepeat.hidden = el.repeatSection.hidden;
   if (res.repeats) { renderRepeats(el.repeat, res.repeats, isArtworkEnabled()); hydrateArtwork(el.repeat); }
 
   // 一気に聴いたアルバム・自分で選んで聴く曲（曲で絞り込み中は隠す。後者は始まり方の記録が無いデータでも隠す）
   el.bingeSection.hidden = !res.albumBinges;
-  el.tocBinge.hidden = el.bingeSection.hidden;
   if (res.albumBinges) { renderAlbumBinges(el.binge, res.albumBinges, isArtworkEnabled()); hydrateArtwork(el.binge); }
   el.selfpickSection.hidden = !res.selfPicks;
-  el.tocSelfpick.hidden = el.selfpickSection.hidden;
   if (res.selfPicks) { renderSelfPicks(el.selfpick, res.selfPicks, isArtworkEnabled()); hydrateArtwork(el.selfpick); }
 
   // 年ごとの1位（曲で絞り込み中・2年未満は隠す。アーティスト・アルバムで絞り込み中は曲だけ）
   el.yeartopSection.hidden = !res.yearTops;
-  el.tocYeartop.hidden = el.yeartopSection.hidden;
   if (res.yearTops) {
     const showArtists = state.artist === null && state.album === null;
     el.yeartopNote.textContent = showArtists
@@ -1273,7 +1298,6 @@ function render() {
   // 順位の移り変わり：絞り込みなし、かつ2年以上にまたがるときだけ
   const ay = res.artistYears;
   el.bumpSection.hidden = !ay || ay.years.length < 2 || ay.series.length === 0;
-  el.tocBump.hidden = el.bumpSection.hidden;
   if (!el.bumpSection.hidden) {
     el.bumpNote.textContent = `この期間の再生回数トップ${ay.series.length}組の、年ごとの順位（${ay.maxRank}位より下は「圏外」）`;
     renderBump(el.bumpChart, ay);
@@ -1283,7 +1307,6 @@ function render() {
   // 好みの広さ：絞り込みなし、かつ2年以上あるときだけ
   const dv = res.diversity;
   el.diversitySection.hidden = !dv || dv.length < 2;
-  el.tocDiversity.hidden = el.diversitySection.hidden;
   if (!el.diversitySection.hidden) {
     renderDiversity(el.diversityChart, dv);
     renderDiversityTable(el.diversityTable, dv);
@@ -1322,7 +1345,6 @@ function drawCalendar() {
  */
 function drawJourneys() {
   el.journeySection.hidden = false;
-  el.tocJourney.hidden = false;
   let types;
   if (state.track !== null || state.album !== null) types = ['tracks'];
   else if (state.artist !== null) types = ['tracks', 'albums'];
@@ -1462,9 +1484,8 @@ function showDashboard(show) {
   el.guide.hidden = show;        // 読み込み後は案内を隠す
   el.hero.hidden = show;         // 見出しの一文も、読み込み後は不要なので隠す
   el.resetBtn.hidden = !show;
-  el.toc.hidden = !show;         // 目次はデータを読み込んだ後だけ
   el.menuBtn.hidden = !show;    // ハンバーガーはデータを読み込んだ後だけ出す（スマホのみ）
-  if (!show) closeDrawer();
+  if (!show) { closeDrawer(); state.tab = 'overview'; } // リセットしたら、次は「概要」から
   el.dropzone.classList.toggle('is-compact', show);
 }
 

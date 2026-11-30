@@ -8,7 +8,7 @@ Spotify の拡張ストリーミング履歴(`Streaming_History_*.json`)をブ�
 ## 構成
 - `index.html`: 画面の骨組み + CSP(`<meta http-equiv="Content-Security-Policy">`)
 - `css/style.css`: ライト/ダーク対応。スマホ基準で、720px〜 は上部固定バー、1024px〜 は左280pxの条件パネル + 右 `.dash-main` の2列。ヘッダーは全幅で sticky(`--header-h: 56px`)
-- `js/main.js`: UI・イベント・状態管理(**状態はここにだけ持つ**)。絞り込みは `state.artist / album / track` の階層、ブラウザの戻る/進むは `history.pushState`(URLには載せない)
+- `js/main.js`: UI・イベント・状態管理(**状態はここにだけ持つ**)。結果は5つのタブ（`#tabs`、`state.tab`）に分け、各セクションの `data-tab`（overview / change / tracks / time / habits）で出し分ける（`applyTab()`。新しいセクションを足すときは必ず `data-tab` を付ける）。絞り込みは `state.artist / album / track` の階層、ブラウザの戻る/進むは `history.pushState`(URLには載せない)
 - `js/parser.js`: 読み込み・形式チェック・前処理・個人情報の破棄
 - `js/analyze.js`: 集計。**DOM に触らない純粋な計算**。`aggregate()` 1回のループで全指標を出す
 - `js/charts.js`: 描画(サマリー・ランキング・Chart.js・ヒートマップ)
