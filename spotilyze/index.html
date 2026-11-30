@@ -120,6 +120,10 @@
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>
       順位の変化
     </a>
+    <a href="#yeartop-section" id="toc-yeartop" class="toc-link" hidden>
+      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 4v4M8 10v4M8 16v4"/></svg>
+      年ごとの1位
+    </a>
     <!-- 「好みの広さ」は絞り込み中は無いので、JS で隠す（「出会い」は読み込み後に JS で表示） -->
     <a href="#journey-section" id="toc-journey" class="toc-link" hidden>
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l4-5 4 3 6-8"/><circle cx="5" cy="16" r="1.5"/></svg>
@@ -149,6 +153,10 @@
     <a href="#repeat-section" id="toc-repeat" class="toc-link" hidden>
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3M11 10h1v5"/></svg>
       リピート
+    </a>
+    <a href="#binge-section" id="toc-binge" class="toc-link" hidden>
+      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>
+      一気聴き
     </a>
     <a href="#calendar-section" class="toc-link">
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
@@ -183,6 +191,10 @@
     <a href="#complete-section" id="toc-complete" class="toc-link">
       <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
       最後まで聴いた曲
+    </a>
+    <a href="#selfpick-section" id="toc-selfpick" class="toc-link" hidden>
+      <svg class="toc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5a2 2 0 0 1 4 0v6M13 10a2 2 0 0 1 4 0v3a7 7 0 0 1-7 7 6 6 0 0 1-5-3l-2-4a1.5 1.5 0 0 1 2.6-1.5L7 13V8a2 2 0 0 1 2-2"/></svg>
+      選んで聴く曲
     </a>
   </nav>
 
@@ -394,6 +406,15 @@
       </div>
     </section>
 
+    <!-- 年ごとの1位：各年でいちばん聴いた曲・アーティスト（期間・絞り込みに合わせる。曲で絞り込み中・2年未満は隠す） -->
+    <section class="card" id="yeartop-section" hidden>
+      <div class="section-head">
+        <h2>年ごとの1位</h2>
+        <p class="section-note" id="yeartop-note"></p>
+      </div>
+      <ol id="yeartop" class="yeartop-list"></ol>
+    </section>
+
     <!-- ○○との出会い：上位10件の、初めて聴いた日・最初の曲・月別の再生回数。
          アーティスト／曲／アルバムを切り替え（絞り込み中は、絞り込んだものより下の階層だけ選べる。JS で出し分け） -->
     <section class="card" id="journey-section" hidden>
@@ -466,6 +487,15 @@
         <p class="section-note">同じ曲を、別の曲を挟まずに続けて聴いた回数（曲ごとにいちばん長い記録。時間があいても、間に別の曲が無ければ続いているとみなす）</p>
       </div>
       <ol id="repeat" class="ranking"></ol>
+    </section>
+
+    <!-- 一気に聴いたアルバム：同じアルバムの違う曲を5曲以上続けて聴いた回数（曲で絞り込み中は隠す） -->
+    <section class="card" id="binge-section" hidden>
+      <div class="section-head">
+        <h2>一気に聴いたアルバム</h2>
+        <p class="section-note">同じアルバムの違う曲を、別のアルバムの曲を挟まずに5曲以上続けて聴いたら1回（同じ曲のリピートは1曲と数える）。回数の多い順</p>
+      </div>
+      <ol id="binge" class="ranking"></ol>
     </section>
 
     <!-- 聴いた日：1年ぶんのカレンダー（GitHub の草のようなマス目） -->
@@ -582,6 +612,15 @@
         <p class="section-note" id="complete-note"></p>
       </div>
       <ol id="complete" class="ranking"></ol>
+    </section>
+
+    <!-- 自分で選んで聴く曲：曲を押した・再生ボタンで始めた回数の多い順（曲で絞り込み中・始まり方の記録が無いデータでは隠す） -->
+    <section class="card" id="selfpick-section" hidden>
+      <div class="section-head">
+        <h2>自分で選んで聴く曲</h2>
+        <p class="section-note">おまかせで流れてきたのではなく、自分で曲を押したり再生ボタンで始めたりした回数の多い順（右は、始まり方の記録がある再生のうち自分で選んだ割合）</p>
+      </div>
+      <ol id="selfpick" class="ranking"></ol>
     </section>
 
     </div><!-- /.dash-main -->

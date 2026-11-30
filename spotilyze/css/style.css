@@ -820,6 +820,27 @@ button.rank-title {
 .ranking.milestone-list .rank-bar { display: none; }
 .ranking.milestone-list .rank-item { grid-template-columns: 1fr auto; }
 .ranking.milestone-list .rank-item.has-art { grid-template-columns: 48px 1fr auto; }
+/* 年ごとの1位：1年1行。スマホは「年」の下に曲・アーティストを縦に、720px〜 は 年 | 曲 | アーティスト の3列 */
+.yeartop-list { list-style: none; margin: 0; padding: 0; }
+.yeartop-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.yeartop-row:first-child { border-top: 0; }
+.yeartop-year { font-weight: 700; font-variant-numeric: tabular-nums; }
+.yeartop-cell { display: grid; grid-template-columns: 48px 1fr; gap: 12px; align-items: center; min-width: 0; }
+.yeartop-cell:not(:has(.art)) { grid-template-columns: 1fr; }
+.yeartop-cell .art { width: 48px; height: 48px; font-size: 1.05rem; }
+.yeartop-cell .rank-title { font-size: 1.03rem; }
+.yeartop-cell .rank-sub { font-size: 0.82rem; }
+@media (min-width: 720px) {
+  .yeartop-row { grid-template-columns: 4.5em 1fr 1fr; align-items: center; gap: 16px; }
+  .yeartop-list.is-tracks-only .yeartop-row { grid-template-columns: 4.5em 1fr; }
+}
+
 /* ポッドキャストのエピソードは押せないので、ふつうの文字に見せる */
 button.rank-title:disabled { cursor: default; }
 button.rank-title:disabled:hover { color: var(--text); text-decoration: none; }

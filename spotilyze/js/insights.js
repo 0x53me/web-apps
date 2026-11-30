@@ -358,6 +358,80 @@ export function renderRepeats(listEl, items, art) {
   });
 }
 
+// ---------- 一気に聴いたアルバム・自分で選んで聴く曲・年ごとの1位 ----------
+
+/**
+ * 一気に聴いたアルバム：同じアルバムの違う曲を5曲以上続けて聴いた回数
+ * @param {object[]} items  aggregate() の albumBinges
+ */
+export function renderAlbumBinges(listEl, items, art) {
+  renderRanking(listEl, { albums: items }, {
+    type: 'albums', metric: 'count', count: 10, art, presorted: true, // 並びは回数 → 最長の曲数（analyze.js で並べ済み）
+    emptyText: '当てはまるアルバムはありません（同じアルバムの違う曲を5曲以上続けて聴いたものが対象）',
+    subText: (a) => [a.artist, `最長${fmtInt(a.maxTracks)}曲`, `最後は${fmtDate(a.lastDate)}`].filter(Boolean).join(' · '),
+    value: (a) => [`${fmtInt(a.count)}回`, '一気に'],
+  });
+}
+
+/**
+ * 自分で選んで聴く曲：曲を押した・再生ボタンで始めた回数の多い順
+ * @param {object[]} items  aggregate() の selfPicks
+ */
+export function renderSelfPicks(listEl, items, art) {
+  renderRanking(listEl, { tracks: items }, {
+    type: 'tracks', metric: 'self', count: 10, art,
+    emptyText: '当てはまる曲はありません',
+    value: (t) => [`${Math.round(t.self / t.startKnown * 100)}%`, `${fmtInt(t.startKnown)}回中${fmtInt(t.self)}回`],
+  });
+}
+
+/**
+ * 年ごとの1位：1年1行で「いちばん聴いた曲」と「いちばん聴いたアーティスト」を並べる
+ * 名前のボタンは main.js の onRankClick で絞り込みに使う（ランキングと同じ data-track-id / data-artist）
+ * @param {HTMLElement} listEl
+ * @param {object[]} items  aggregate() の yearTops
+ * @param {{showArtists: boolean, art: boolean}} opts  showArtists = アーティストの列を出すか（絞り込み中は出さない）
+ */
+export function renderYearTops(listEl, items, opts) {
+  listEl.classList.toggle('is-tracks-only', !opts.showArtists);
+  listEl.replaceChildren(...items.map(v => {
+    const li = document.createElement('li');
+    li.className = 'yeartop-row';
+    const year = document.createElement('span');
+    year.className = 'yeartop-year';
+    year.textContent = `${v.y}年`;
+    li.append(year, cell('曲', v.track, 'track'));
+    if (opts.showArtists && v.artist) li.append(cell('アーティスト', v.artist, 'artist'));
+    return li;
+  }));
+
+  // 曲・アーティスト1つぶんの箱：[画像] 名前（ボタン）/ 2行目（アーティスト名 or 回数）
+  function cell(label, item, kind) {
+    const box = document.createElement('div');
+    box.className = 'yeartop-cell';
+    if (opts.art) {
+      const a = artSlot(item.name, 'track', kind === 'track' ? item.id : item.trackId);
+      if (kind === 'artist') a.classList.add('is-round');
+      box.append(a);
+    }
+    const body = document.createElement('div');
+    body.className = 'rank-body';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'rank-title';
+    btn.textContent = item.name || '（不明）'; // ユーザーのデータ由来なので textContent
+    if (kind === 'track') { btn.dataset.trackId = item.id; btn.title = 'この曲で絞り込む'; }
+    else { btn.dataset.artist = item.name; btn.title = 'このアーティストで絞り込む'; }
+    const sub = document.createElement('span');
+    sub.className = 'rank-sub';
+    sub.textContent = [kind === 'track' ? item.artist : null, `${fmtInt(item.plays)}回`].filter(Boolean).join(' · ');
+    btn.setAttribute('aria-label', `${label}：${item.name || '（不明）'}`);
+    body.append(btn, sub);
+    box.append(body);
+    return box;
+  }
+}
+
 // ---------- 再生の始まり方 ----------
 
 // 表示の順番・名前・色（色は「順位の移り変わり」と同じ参照パレット。その他は灰色）

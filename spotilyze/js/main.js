@@ -16,7 +16,7 @@ import {
   calendarYears, renderCalendar, scrollCalendarToLatest, renderBumpTable, renderObsessions, renderComebacks,
   renderCompletions, renderStarts, START_GROUPS, renderTimeBands, showColumn, renderOnThisDay,
   renderJourneys, renderDiversityTable, renderBests, renderStreaks, renderOneHits,
-  renderMilestones, renderRepeats,
+  renderMilestones, renderRepeats, renderAlbumBinges, renderSelfPicks, renderYearTops,
 } from './insights.js';
 import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
 import { buildShareData, renderShareImage } from './share.js';
@@ -142,6 +142,16 @@ const el = {
   repeatSection: $('repeat-section'),
   repeat: $('repeat'),
   tocRepeat: $('toc-repeat'),
+  bingeSection: $('binge-section'),
+  binge: $('binge'),
+  tocBinge: $('toc-binge'),
+  selfpickSection: $('selfpick-section'),
+  selfpick: $('selfpick'),
+  tocSelfpick: $('toc-selfpick'),
+  yeartopSection: $('yeartop-section'),
+  yeartop: $('yeartop'),
+  yeartopNote: $('yeartop-note'),
+  tocYeartop: $('toc-yeartop'),
   startBar: $('start-bar'),
   startLegend: $('start-legend'),
   startYears: $('start-years'),
@@ -888,6 +898,9 @@ el.streak.addEventListener('click', onRankClick);
 el.onehit.addEventListener('click', onRankClick);
 el.mile.addEventListener('click', onRankClick);
 el.repeat.addEventListener('click', onRankClick);
+el.binge.addEventListener('click', onRankClick);
+el.selfpick.addEventListener('click', onRankClick);
+el.yeartop.addEventListener('click', onRankClick);
 el.bandGrid.addEventListener('click', onRankClick);
 el.otdList.addEventListener('click', onRankClick);
 el.journey.addEventListener('click', onRankClick);
@@ -1217,6 +1230,26 @@ function render() {
   el.repeatSection.hidden = !res.repeats;
   el.tocRepeat.hidden = el.repeatSection.hidden;
   if (res.repeats) { renderRepeats(el.repeat, res.repeats, isArtworkEnabled()); hydrateArtwork(el.repeat); }
+
+  // 一気に聴いたアルバム・自分で選んで聴く曲（曲で絞り込み中は隠す。後者は始まり方の記録が無いデータでも隠す）
+  el.bingeSection.hidden = !res.albumBinges;
+  el.tocBinge.hidden = el.bingeSection.hidden;
+  if (res.albumBinges) { renderAlbumBinges(el.binge, res.albumBinges, isArtworkEnabled()); hydrateArtwork(el.binge); }
+  el.selfpickSection.hidden = !res.selfPicks;
+  el.tocSelfpick.hidden = el.selfpickSection.hidden;
+  if (res.selfPicks) { renderSelfPicks(el.selfpick, res.selfPicks, isArtworkEnabled()); hydrateArtwork(el.selfpick); }
+
+  // 年ごとの1位（曲で絞り込み中・2年未満は隠す。アーティスト・アルバムで絞り込み中は曲だけ）
+  el.yeartopSection.hidden = !res.yearTops;
+  el.tocYeartop.hidden = el.yeartopSection.hidden;
+  if (res.yearTops) {
+    const showArtists = state.artist === null && state.album === null;
+    el.yeartopNote.textContent = showArtists
+      ? '各年でいちばん聴いた曲とアーティスト（再生回数。この期間に入っている年だけ）'
+      : '各年でいちばん聴いた曲（再生回数。この期間・絞り込みの中で）';
+    renderYearTops(el.yeartop, res.yearTops, { showArtists, art: isArtworkEnabled() });
+    hydrateArtwork(el.yeartop);
+  }
 
   drawOnThisDay();
   drawJourneys();
