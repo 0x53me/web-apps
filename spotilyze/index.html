@@ -456,31 +456,22 @@
       </div>
     </section>
 
-    <!-- 記録：自己ベスト / マイルストーン を切り替えボタンで1つずつ見せる（中身の無いものはボタンごと JS で隠す） -->
-    <section class="card pane-group" id="record-group" data-tab="time">
+    <!-- 自己ベスト：期間・絞り込みの中での4つの記録（切り替えにはせず、そのまま並べる） -->
+    <section class="card" id="best-section" data-tab="time" hidden>
       <div class="section-head">
-        <h2>記録</h2>
-        <div class="segmented pane-switch" role="group" aria-label="記録の種類">
-          <button type="button" data-pane="best-section" aria-pressed="true">自己ベスト</button>
-          <button type="button" data-pane="mile-section" aria-pressed="false">マイルストーン</button>
-        </div>
+        <h2>自己ベスト</h2>
+        <p class="section-note">この期間・絞り込みの中での記録</p>
       </div>
-      <!-- 自己ベスト：期間・絞り込みの中での4つの記録 -->
-      <section class="pane" id="best-section" hidden>
-        <div class="section-head">
-          <h2>自己ベスト</h2>
-          <p class="section-note">この期間・絞り込みの中での記録</p>
-        </div>
-        <div id="best-grid" class="behavior-stats best-grid"></div>
-      </section>
-      <!-- マイルストーン：初めての再生・100回目・通算10時間・100曲目…（期間に関係なく全データ。絞り込みには合わせる） -->
-      <section class="pane" id="mile-section" hidden>
-        <div class="section-head">
-          <h2>マイルストーン</h2>
-          <p class="section-note">データの最初から数えて、節目に届いた再生（期間に関係なくデータ全体。絞り込みには合わせる。通算時間はポッドキャストなども含む）</p>
-        </div>
-        <ol id="mile" class="ranking milestone-list"></ol>
-      </section>
+      <div id="best-grid" class="behavior-stats best-grid"></div>
+    </section>
+
+    <!-- マイルストーン：初めての再生・100回目・通算10時間・100曲目…（期間に関係なく全データ。絞り込みには合わせる） -->
+    <section class="card" id="mile-section" data-tab="time" hidden>
+      <div class="section-head">
+        <h2>マイルストーン</h2>
+        <p class="section-note">データの最初から数えて、節目に届いた再生（期間に関係なくデータ全体。絞り込みには合わせる。通算時間はポッドキャストなども含む）</p>
+      </div>
+      <ol id="mile" class="ranking milestone-list"></ol>
     </section>
 
     <!-- ○年前の今日：ある月日に、年ごとに何を聴いていたか（期間に関係なく全データ。絞り込みには合わせる） -->
