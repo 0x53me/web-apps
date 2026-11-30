@@ -5,73 +5,94 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1020">
 <title>Web Apps</title>
-<meta name="description" content="ブラウザで使えるゲーム・ツールの一覧">
+<meta name="description" content="ブラウザだけで動くゲームとツール">
 <style>
-  :root { --bg: #0b1020; --card: #151c35; --fg: #e8ecff; --muted: #8f9bc7; --accent: #5ce1ff; }
+  /* 色は games/list.css と揃えている(行き来したときに雰囲気が変わらないように) */
+  :root { --bg: #0b1020; --fg: #e8ecff; --muted: #8f9bc7; --line: rgba(255,255,255,.12); --accent: #5ce1ff; }
   * { box-sizing: border-box; }
   body {
     margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg);
     font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
-    padding: calc(env(safe-area-inset-top) + 24px) 16px 32px;
+    line-height: 1.7;
+    padding: calc(env(safe-area-inset-top) + 40px) 16px 48px;
   }
-  main { max-width: 960px; margin: 0 auto; }
-  h1 { font-size: 28px; margin: 0 0 4px; }
-  p.lead { color: var(--muted); margin: 0 0 20px; }
+  main { max-width: 680px; margin: 0 auto; }
 
-  /* スマホ1列 → タブレット以上3列 */
-  ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; grid-template-columns: 1fr; }
-  @media (min-width: 600px) { ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
+  .site-head { margin-bottom: 32px; }
+  .site-head h1 { font-size: 22px; letter-spacing: .02em; margin: 0 0 6px; }
+  .site-head p { color: var(--muted); font-size: 14px; margin: 0; }
 
-  a.card {
-    display: flex; gap: 14px; align-items: center; height: 100%;
-    padding: 16px; border-radius: 14px;
-    background: var(--card); color: inherit; text-decoration: none;
-    border: 1px solid rgba(255,255,255,.06);
-    transition: transform .12s, border-color .12s;
+  .apps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .apps li { border-bottom: 1px solid var(--line); }
+  .app-link {
+    display: grid; grid-template-columns: 1fr auto; gap: 2px 16px;
+    padding: 20px 4px; color: inherit; text-decoration: none;
   }
-  a.card:active { transform: scale(.97); }
-  @media (hover: hover) { a.card:hover { border-color: rgba(92,225,255,.4); transform: translateY(-2px); } }
-  @media (min-width: 600px) { a.card { flex-direction: column; align-items: flex-start; padding: 20px; } }
-
-  .icon {
-    flex: none; width: 56px; height: 56px; border-radius: 14px;
-    display: grid; place-items: center; font-size: 30px;
-    background: linear-gradient(135deg, #1b2246, #22305e);
+  .app-name { font-size: 18px; font-weight: 700; }
+  .app-path {
+    grid-column: 2; grid-row: 1; align-self: center;
+    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 12px; color: var(--muted);
   }
-  .text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .name { font-weight: 800; font-size: 17px; }
-  .desc { color: var(--muted); font-size: 13px; line-height: 1.5; }
-  .note { color: var(--accent); font-size: 11px; font-weight: 700; }
+  .app-desc { grid-column: 1 / -1; color: var(--muted); font-size: 14px; margin: 0; }
+  .app-req { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+  .app-req strong { color: var(--fg); font-weight: 600; }
+
+  .app-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (hover: hover) {
+    .app-link:hover .app-name { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+  }
+
+  .site-foot { margin-top: 40px; font-size: 12px; color: var(--muted); }
 </style>
 </head>
 <body>
 <main>
-  <h1>Web Apps</h1>
-  <p class="lead">ブラウザで使えるゲーム・ツール</p>
-  <ul>
-    <li><a class="card" href="games/">
-      <span class="icon">🎮</span>
-      <span class="text">
-        <span class="name">ゲーム集</span>
-        <span class="desc">スマホでもPCでも遊べるブラウザゲーム</span>
-      </span>
-    </a></li>
-    <li><a class="card" href="spotilyze/">
-      <span class="icon">🎧</span>
-      <span class="text">
-        <span class="name">Spotilyze</span>
-        <span class="desc">Spotifyの拡張ストリーミング履歴をブラウザ内だけで分析・可視化</span>
-      </span>
-    </a></li>
-    <li><a class="card" href="typing/">
-      <span class="icon">⌨️</span>
-      <span class="text">
-        <span class="name">タイピング練習</span>
-        <span class="desc">日本語(ローマ字)と英語のタイピング練習</span>
-        <span class="note">PCのキーボード向け</span>
-      </span>
-    </a></li>
+  <header class="site-head">
+    <h1>Web Apps</h1>
+    <p>ブラウザだけで動くゲームとツールです。インストールもログインもいりません。</p>
+    <!-- [要確認：誰が・何のために作っているかを一文で(例:「〇〇が授業の合間に作っています」)。書かないならこのコメントごと削除] -->
+  </header>
+
+  <ul class="apps">
+    <li>
+      <a class="app-link" href="games/">
+        <span class="app-name">ゲーム集</span>
+        <span class="app-path">games/</span>
+        <p class="app-desc" id="games-desc">ワンタップで遊べるものから3Dのカートレースまで。スコアはこのブラウザに残ります。</p>
+        <p class="app-req"><strong>スマホ・PC</strong> どちらでも</p>
+      </a>
+    </li>
+    <li>
+      <a class="app-link" href="spotilyze/">
+        <span class="app-name">Spotilyze</span>
+        <span class="app-path">spotilyze/</span>
+        <p class="app-desc">Spotifyからダウンロードした再生履歴(Streaming_History_*.json)を読み込んで、よく聴いた曲や年ごとの1位を出します。ファイルはどこにも送信せず、ブラウザの中だけで集計します。</p>
+        <p class="app-req"><strong>必要なもの</strong> Spotifyの「拡張ストリーミング履歴」データ</p>
+      </a>
+    </li>
+    <li>
+      <a class="app-link" href="typing/">
+        <span class="app-name">タイピング練習</span>
+        <span class="app-path">typing/</span>
+        <p class="app-desc">日本語(ローマ字入力)と英語のスコアアタック。「shi」と「si」のような入力の揺れも正解として扱います。</p>
+        <p class="app-req"><strong>PCのキーボード向け</strong> スマホでは遊べません</p>
+      </a>
+    </li>
   </ul>
+
+  <footer class="site-foot">
+    <!-- [要確認：ソースを公開するなら GitHub リポジトリへのリンクをここに置く] -->
+  </footer>
 </main>
+<script src="games/catalog.js"></script>
+<script>
+  // 収録数は catalog.js から数えるので、ゲームを足してもここは書き換えなくてよい
+  try {
+    if (typeof GAMES !== 'undefined' && GAMES.length) {
+      document.getElementById('games-desc').textContent =
+        `いま${GAMES.length}本。ワンタップで遊べるものから3Dのカートレースまで。スコアはこのブラウザに残ります。`;
+    }
+  } catch (e) { /* 読めなければ固定の説明文のまま */ }
+</script>
 </body>
 </html>
