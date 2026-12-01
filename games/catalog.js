@@ -273,6 +273,44 @@ const GAMES = [
     },
   },
   {
+    // games/ の外(web-apps/typing/)にある別アプリ
+    section: 'main', path: '../typing/', icon: '⌨️', name: 'タイピング',
+    desc: '日本語(ローマ字)と英語のタイピング練習。スコアアタック・単語おとし・苦手キー練習',
+    tags: ['キーボード', '反射神経'],
+    best: () => {
+      const n = Math.max(_num('typing-score-best-ja'), _num('typing-score-best-en'));
+      return n > 0 ? `BEST ${n}打` : null;
+    },
+    thumb(c, w, h) {
+      c.fillStyle = '#0f1115'; c.fillRect(0, 0, w, h);
+      // お題
+      c.textAlign = 'center';
+      c.fillStyle = '#ececf1'; c.font = '700 26px system-ui, sans-serif';
+      c.fillText('ねこがすき', w / 2, 52);
+      c.font = '600 20px ui-monospace, Consolas, monospace';
+      const roma = 'nekogasuki', done = 5, cw = 12.4, x0 = w / 2 - roma.length * cw / 2;
+      c.textAlign = 'left';
+      for (let i = 0; i < roma.length; i++) {
+        c.fillStyle = i < done ? '#3fd2bd' : i === done ? '#ececf1' : '#5d6370';
+        c.fillText(roma[i], x0 + i * cw, 86);
+      }
+      c.fillStyle = '#3fd2bd'; c.fillRect(x0 + done * cw, 90, cw - 1, 2);
+      // キーボード(指の色の下線)
+      const rows = [10, 10, 9], u = 24, gap = 4, col = ['#f08cb6', '#f7ad5f', '#edd04f', '#57c995', '#57c995', '#57c995', '#57c995', '#edd04f', '#f7ad5f', '#f08cb6'];
+      rows.forEach((n, r) => {
+        const rx = (w - (n * u + (n - 1) * gap)) / 2 + r * 6, ry = 116 + r * (u + gap);
+        for (let i = 0; i < n; i++) {
+          const x = rx + i * (u + gap), lit = r === 1 && i === 4; // 次のキー(G)
+          _rr(c, x, ry, u, u, 4);
+          c.fillStyle = lit ? '#57c995' : '#262b36'; c.fill();
+          c.fillStyle = col[i]; c.fillRect(x + 2, ry + u - 3, u - 4, 3);
+        }
+      });
+      _rr(c, w / 2 - 70, 116 + 3 * (u + gap), 140, u, 4); c.fillStyle = '#262b36'; c.fill();
+      c.fillStyle = '#8aa3ff'; c.fillRect(w / 2 - 68, 116 + 3 * (u + gap) + u - 3, 136, 3);
+    },
+  },
+  {
     section: 'others', path: 'others/snake/', icon: '🐍', name: 'スネークゲーム',
     desc: 'エサを食べて長くなろう。壁と自分の体に注意。',
     tags: ['アクション', '定番'],
@@ -379,7 +417,7 @@ const GAMES = [
 ];
 
 // タグの表示順（ここにないタグは後ろに並ぶ）
-const TAG_ORDER = ['ワンタップ', '反射神経', 'タイミング', '物理', 'アクション', '横スクロール', 'レース', '3D', 'パズル', 'じっくり', 'エンドレス', '定番'];
+const TAG_ORDER = ['ワンタップ', '反射神経', 'タイミング', '物理', 'アクション', '横スクロール', 'レース', '3D', 'パズル', 'じっくり', 'キーボード', 'エンドレス', '定番'];
 
 // ---------- 一覧の描画 ----------
 //   root:    このページから games/ への相対パス（トップは ''、others は '../'）

@@ -22,6 +22,7 @@
   let screen = 'home';                                       // home / result / 各モードの画面
   let lang = store.get('typing-lang') === 'en' ? 'en' : 'ja'; // 日本語 / 英語
   let mode = 'score';                                        // いま遊んでいる(最後に遊んだ)モード
+  let shareText = '';      // 結果画面の「結果をシェア」で送る文
   let resultLockUntil = 0; // 結果画面が出た直後のキーで「もう一度」にならないようにする
 
   const bestOf = (id, l) => Number(store.get(MODES[id].best + '-' + l)) || 0;
@@ -104,6 +105,10 @@
       ? r.topMiss.map(([k, n]) => `<span class="keychip"><kbd>${Engine.esc(k === ' ' ? 'Space' : k)}</kbd>${n}</span>`).join('')
       : '<span class="muted">ミスなし!</span>';
 
+    // シェアする文(例:タイピング「スコアアタック」日本語で 245打!)
+    shareText = `タイピング「${M.name}」${r.lang === 'ja' ? '日本語' : 'English'}で ${r.main}${M.unit}!` +
+      (isBest ? '(ベスト更新)' : '');
+
     show('result');
     resultLockUntil = performance.now() + 700;
   }
@@ -131,6 +136,9 @@
   for (const b of document.querySelectorAll('.btn-quit')) b.addEventListener('click', goHome);
   $('btn-retry').addEventListener('click', () => startMode(mode));
   $('btn-home').addEventListener('click', goHome);
+  // share.js(../games/share.js)が読めなかったときはボタンを出さない
+  if (window.GameShare) $('btn-share').addEventListener('click', e => { e.currentTarget.blur(); GameShare.share(shareText); });
+  else $('btn-share').hidden = true;
 
   $('btn-weak-reset').addEventListener('click', () => {
     if (confirm('苦手なキーの記録を消しますか?')) { KeyLog.reset(); renderWeak(); }
