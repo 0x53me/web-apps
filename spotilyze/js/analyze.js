@@ -240,7 +240,9 @@ export function aggregate(records, opts) {
         addCount(yt.tracks, r.trackId, () => ({ id: r.trackId, name: r.track, artist: r.artist, album: r.album }), p, r.ms);
         if (r.artist) addCount(yt.artists, r.artist, () => ({ name: r.artist }), p, r.ms);
       }
-      if (p) {
+      // 「1日に同じ曲を最も聴いた日」「その日いちばん聴いた曲」は、すぐ飛ばした再生や途切れた断片で
+      // 回数がふくらまないよう、BEST_REPEAT_MIN_MS（30秒）以上の再生だけ数える（しきい値のほうが長ければそちら）
+      if (r.ms >= Math.max(thresholdMs, BEST_REPEAT_MIN_MS)) {
         let dt = dayTrack.get(r.date);
         if (!dt) { dt = new Map(); dayTrack.set(r.date, dt); }
         dt.set(r.trackId, (dt.get(r.trackId) || 0) + 1);
@@ -620,6 +622,9 @@ function personalBests(bestDay, dayTrack, dayArtists, sessStart, sessEnd, trackM
   }
   return { day, repeat, session, artists };
 }
+
+// 自己ベストの「1日に同じ曲を最も聴いた日」で数える最低再生時間（Spotify が「再生」と数える目安と同じ30秒）
+const BEST_REPEAT_MIN_MS = 30 * 1000;
 
 // マイルストーンの節目（再生回数・通算時間（時間）・出会った曲の数）
 const MILE_PLAYS = [100, 1000, 10000, 100000];

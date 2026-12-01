@@ -267,7 +267,7 @@ export function renderBests(gridEl, b) {
 export function bestCards(b) {
   const cards = [];
   if (b.day) cards.push({ label: '1日でいちばん長く聴いた日', value: fmtHoursMin(b.day.ms), sub: fmtDateDow(b.day.date), track: b.day.track });
-  if (b.repeat) cards.push({ label: '1日に同じ曲を最も聴いた日', value: `${fmtInt(b.repeat.count)} 回`, sub: fmtDateDow(b.repeat.date), track: b.repeat.track });
+  if (b.repeat) cards.push({ label: '1日に同じ曲を最も聴いた日', value: `${fmtInt(b.repeat.count)} 回`, sub: fmtDateDow(b.repeat.date), track: b.repeat.track, extra: '30秒以上聴いた再生だけ数えています' });
   if (b.session) {
     const { start, end, count } = b.session;
     cards.push({
