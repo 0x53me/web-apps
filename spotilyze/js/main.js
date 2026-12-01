@@ -20,6 +20,7 @@ import {
 } from './insights.js';
 import { isArtworkEnabled, hydrateArtwork } from './artwork.js';
 import { buildShareData, renderShareImage } from './share.js';
+import { buildStory, openStory } from './story.js';
 import { renderYearCard } from './yearly.js';
 import { renderCompareTable, renderCompareLists } from './compare.js';
 import { isStorageAvailable, saveData, loadData, deleteData } from './storage.js';
@@ -115,6 +116,8 @@ const el = {
   artistCard: $('artist-card'),
   yearCard: $('year-card'),
   shareBtn: $('share-btn'),
+  storyBtn: $('story-btn'),
+  story: $('story'),
   shareDialog: $('share-dialog'),
   rankingSection: $('ranking-section'),
   obsessionSection: $('obsession-section'),
@@ -991,6 +994,18 @@ async function makeShareImage() {
   el.shareSend.hidden = !canShare;
   el.shareSend.disabled = !canShare;
 }
+
+// ---------- ストーリーで見る ----------
+// 今の期間・絞り込みの内容で、1枚ずつめくる振り返りを再生する（中身と動きは story.js）
+el.storyBtn.addEventListener('click', () => {
+  if (!state.result) return;
+  closeDrawer(); // スマホの条件パネルが開いていたら閉じる
+  const slides = buildStory(state.result, {
+    artist: state.artist, album: state.album, track: state.track, year: yearForSummary(),
+  });
+  // 最後のスライドの「画像で共有」は、ふつうの「画像で共有」ボタンと同じ動き
+  openStory(el.story, slides, { onShare: () => el.shareBtn.click() });
+});
 
 /** PNG をダウンロードする（見えないリンクを作ってクリックする定番の方法） */
 function saveShareImage() {

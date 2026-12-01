@@ -18,6 +18,7 @@ Spotify の拡張ストリーミング履歴(`Streaming_History_*.json`)をブ�
 - `js/artwork.js`: ジャケ写取得(Spotify oEmbed)。**唯一の外部通信**
 - `js/storage.js`: 「このブラウザに保存する」（IndexedDB）。前処理後のレコードを列ごとの型付き配列＋文字の一覧に詰めて保存（`pack()` / `unpack()`。年月などは `parser.js` の `timeFields()` で計算し直す）。形式を変えたら `FORMAT` を上げる
 - `js/share.js`: 共有画像(Canvas。種類 summary/artists/tracks/bests × 形 portrait 1080×1920 / square 1080×1080。ダイアログの選択は `state.share`)
+- `js/story.js`: 「ストーリーで見る」（`buildStory()` がスライドのデータを作り、`openStory()` が全画面ダイアログ `#story` で再生。1枚 `DURATION` 5秒・右タップ次／左前／長押し一時停止・← → スペース。色は共有画像と同じ固定の濃い色）
 - `sample/sample.json`: 架空のダミーデータ(曲IDも架空なので oEmbed の CORS エラーがコンソールに出るのは正常)
 
 ## 守ること

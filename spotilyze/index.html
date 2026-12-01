@@ -187,7 +187,10 @@
           秒以上
         </span>
       </label>
-      <button id="share-btn" type="button" class="btn btn-primary share-btn">画像で共有</button>
+      <div class="share-actions">
+        <button id="story-btn" type="button" class="btn">ストーリーで見る</button>
+        <button id="share-btn" type="button" class="btn btn-primary">画像で共有</button>
+      </div>
       </div>
     </div>
 
@@ -575,6 +578,18 @@
   </section>
 </main>
 
+
+<!-- ストーリー（1枚ずつめくる振り返り）。中身は js/story.js が入れる -->
+<dialog id="story" class="story" aria-label="ストーリーで振り返る">
+  <div class="story-frame" tabindex="-1">
+    <div class="story-bars" aria-hidden="true"></div>
+    <button type="button" class="story-close" aria-label="閉じる">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <div class="story-slide" aria-live="polite"></div>
+    <p class="story-help"><span class="story-help-touch">右をタップで次へ・左で前へ・長押しで一時停止</span><span class="story-help-mouse">クリック または ← → キーで移動・スペースで一時停止</span></p>
+  </div>
+</dialog>
 
 <!-- 共有画像のプレビュー -->
 <dialog id="share-dialog" class="dialog share-dialog" aria-labelledby="share-dialog-title">
