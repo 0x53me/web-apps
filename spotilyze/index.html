@@ -579,7 +579,19 @@
 <!-- 共有画像のプレビュー -->
 <dialog id="share-dialog" class="dialog share-dialog" aria-labelledby="share-dialog-title">
   <h2 id="share-dialog-title">共有用の画像</h2>
-  <p class="note" id="share-note">今選んでいる期間・アーティストの内容で作成します。</p>
+  <p class="note" id="share-note">今選んでいる期間・絞り込みの内容で作成します。</p>
+  <div class="share-options">
+    <div class="segmented" id="share-kind" role="group" aria-label="画像の種類">
+      <button type="button" data-value="summary" aria-pressed="true">まとめ</button>
+      <button type="button" data-value="artists" aria-pressed="false">アーティスト</button>
+      <button type="button" data-value="tracks" aria-pressed="false">曲</button>
+      <button type="button" data-value="bests" aria-pressed="false">自己ベスト</button>
+    </div>
+    <div class="segmented" id="share-shape" role="group" aria-label="画像の形">
+      <button type="button" data-value="portrait" aria-pressed="true">縦長</button>
+      <button type="button" data-value="square" aria-pressed="false">正方形</button>
+    </div>
+  </div>
   <div class="share-preview">
     <p id="share-loading" class="status is-busy">画像を作成中…</p>
     <img id="share-img" alt="共有用のまとめ画像のプレビュー" hidden>

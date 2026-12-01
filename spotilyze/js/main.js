@@ -66,6 +66,7 @@ const state = {
   otdMd: null,            // 「○年前の今日」で表示中の月日（1129 のような数値。null = 今日）
   tab: 'overview',        // 開いているタブ：overview / change / tracks / time / habits（URL・保存には入れない）
   panes: {},              // まとめた区画で選んでいる中身：区画のid → セクションのid（例 'boom-group' → 'comeback-section'）
+  share: { kind: 'summary', shape: 'portrait' }, // 共有画像の種類（summary / artists / tracks / bests）と形（portrait / square）
   // 期間の比較：A・B それぞれ { from, to }（20240101 形式。null = まだ決めていない → 読み込み時に決める）
   compare: { a: null, b: null, type: 'artists' },
 };
@@ -172,6 +173,8 @@ const el = {
   shareImg: $('share-img'),
   shareSave: $('share-save'),
   shareSend: $('share-send'),
+  shareKind: $('share-kind'),
+  shareShape: $('share-shape'),
   bumpSection: $('bump-section'),
   bumpNote: $('bump-note'),
   bumpChart: $('bump-chart'),
@@ -915,25 +918,67 @@ let shareFile = null;  // 作った PNG（File 形式。共有メニューに渡
 let shareUrl = null;   // プレビュー表示用の一時URL（blob:～）
 let shareJob = 0;      // 作成中にもう一度押されたとき、古い結果を捨てるための番号
 
-el.shareBtn.addEventListener('click', async () => {
+/**
+ * 今の絞り込みで作れる画像の種類
+ * - アーティスト Top10：絞り込み中は1組しかいないので作れない
+ * - 曲 Top10：曲で絞り込み中は1曲しかないので作れない
+ * - 自己ベスト：記録が無い（データが無い）ときは作れない
+ */
+function shareKinds() {
+  const kinds = ['summary'];
+  if (!state.artist && !state.album && !state.track) kinds.push('artists');
+  if (!state.track) kinds.push('tracks');
+  if (state.result?.bests) kinds.push('bests');
+  return kinds;
+}
+
+/** 種類・形のボタンを state.share に合わせる（作れない種類のボタンは隠す） */
+function syncShareOptions() {
+  const kinds = shareKinds();
+  if (!kinds.includes(state.share.kind)) state.share.kind = 'summary';
+  for (const b of el.shareKind.querySelectorAll('button')) {
+    b.hidden = !kinds.includes(b.dataset.value);
+    b.setAttribute('aria-pressed', String(b.dataset.value === state.share.kind));
+  }
+  for (const b of el.shareShape.querySelectorAll('button')) {
+    b.setAttribute('aria-pressed', String(b.dataset.value === state.share.shape));
+  }
+}
+
+el.shareBtn.addEventListener('click', () => {
   if (!state.result) return;
+  syncShareOptions();
+  el.shareDialog.showModal();
+  makeShareImage();
+});
+setupSegmented(el.shareKind, (v) => { state.share.kind = v; makeShareImage(); });
+setupSegmented(el.shareShape, (v) => { state.share.shape = v; makeShareImage(); });
+
+/** 今の種類・形で画像を作り直して、プレビューに出す */
+async function makeShareImage() {
   const job = ++shareJob;
-  // プレビューを「作成中」の状態にして開く
+  // プレビューを「作成中」の状態にする
   el.shareImg.hidden = true;
   el.shareLoading.hidden = false;
   el.shareSave.disabled = true;
   el.shareSend.disabled = true;
-  el.shareDialog.showModal();
 
-  // 年まとめが出ているときは、共有画像も「○年のまとめ」にする
+  const { kind, shape } = state.share;
+  // 年まとめが出ているときは、共有画像も「○年のまとめ」「○年のトップ曲」にする
   const year = yearForSummary();
-  const blob = await renderShareImage(buildShareData(state.result, state.artist, state.track, state.album, year));
+  const data = buildShareData(state.result, state.artist, state.track, state.album, year, kind);
+  const blob = await renderShareImage(data, shape);
   if (job !== shareJob) return; // 途中で作り直しが始まっていたら、この結果は使わない
 
   const d = new Date();
   const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-  // ファイル名：年まとめは「spotilyze-2024年まとめ.png」、それ以外は作った日付
-  shareFile = new File([blob], year !== null ? `spotilyze-${year}年まとめ.png` : `spotilyze-${stamp}.png`, { type: 'image/png' });
+  // ファイル名：「spotilyze-2024年まとめ.png」「spotilyze-トップ曲-20261201.png」など
+  const kindName = { summary: '', artists: 'トップアーティスト-', tracks: 'トップ曲-', bests: '自己ベスト-' }[kind];
+  const shapeName = shape === 'square' ? '-正方形' : '';
+  const name = kind === 'summary' && year !== null
+    ? `spotilyze-${year}年まとめ${shapeName}.png`
+    : `spotilyze-${kindName}${year !== null ? year + '年' : stamp}${shapeName}.png`;
+  shareFile = new File([blob], name, { type: 'image/png' });
   if (shareUrl) URL.revokeObjectURL(shareUrl); // 前の一時URLはメモリから解放
   shareUrl = URL.createObjectURL(blob);
 
@@ -945,7 +990,7 @@ el.shareBtn.addEventListener('click', async () => {
   const canShare = !!navigator.canShare && navigator.canShare({ files: [shareFile] });
   el.shareSend.hidden = !canShare;
   el.shareSend.disabled = !canShare;
-});
+}
 
 /** PNG をダウンロードする（見えないリンクを作ってクリックする定番の方法） */
 function saveShareImage() {

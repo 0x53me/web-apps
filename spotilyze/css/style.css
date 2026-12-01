@@ -665,6 +665,11 @@ button.chip-name {
   border-radius: 6px;
 }
 .share-preview .status { margin: 0; }
+/* 画像の種類・形の切り替え（狭い画面では2段に折り返す） */
+.share-options { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.share-options .segmented { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.share-options .segmented::-webkit-scrollbar { display: none; }
+.share-options button[hidden] { display: none; }
 
 /* アーティスト・アルバム・曲の見出しカード：上段＝大きなジャケ写＋名前、下段＝順位などの数字 */
 .artist-head { display: flex; align-items: center; gap: 20px; }

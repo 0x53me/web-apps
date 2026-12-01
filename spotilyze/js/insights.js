@@ -234,16 +234,7 @@ export function renderCompletions(listEl, noteEl, items, art) {
  * @param {object} b  aggregate() の bests
  */
 export function renderBests(gridEl, b) {
-  const cards = [];
-  if (b.day) cards.push({ label: '1日でいちばん長く聴いた日', value: fmtHoursMin(b.day.ms), sub: fmtDateDow(b.day.date), track: b.day.track, trackNote: 'その日いちばん聴いた曲' });
-  if (b.repeat) cards.push({ label: '1日に同じ曲を最も聴いた日', value: `${fmtInt(b.repeat.count)} 回`, sub: fmtDateDow(b.repeat.date), track: b.repeat.track });
-  if (b.session) {
-    const { start, end, count } = b.session;
-    cards.push({ label: '最長の連続再生', value: fmtHoursMin(end - start), sub: fmtSpan(start, end), extra: `${fmtInt(count)} 回の再生（間が10分以内なら続いているとみなす）` });
-  }
-  if (b.artists) cards.push({ label: '1日に最も多くのアーティスト', value: `${fmtInt(b.artists.count)} 組`, sub: fmtDateDow(b.artists.date) });
-
-  gridEl.replaceChildren(...cards.map(c => {
+  gridEl.replaceChildren(...bestCards(b).map(c => {
     const card = document.createElement('article');
     card.className = 'stat stat-inner best-card';
     const h = document.createElement('h3'); h.className = 'stat-label'; h.textContent = c.label;
@@ -266,6 +257,27 @@ export function renderBests(gridEl, b) {
     if (c.extra) { const x = document.createElement('p'); x.className = 'stat-sub'; x.textContent = c.extra; card.append(x); }
     return card;
   }));
+}
+
+/**
+ * 自己ベストの4つの記録を「見出し・値・補足」の形にする（画面のカードと共有画像で共通）
+ * extraShort は共有画像用の短い補足
+ * @param {object} b  aggregate() の bests
+ */
+export function bestCards(b) {
+  const cards = [];
+  if (b.day) cards.push({ label: '1日でいちばん長く聴いた日', value: fmtHoursMin(b.day.ms), sub: fmtDateDow(b.day.date), track: b.day.track });
+  if (b.repeat) cards.push({ label: '1日に同じ曲を最も聴いた日', value: `${fmtInt(b.repeat.count)} 回`, sub: fmtDateDow(b.repeat.date), track: b.repeat.track });
+  if (b.session) {
+    const { start, end, count } = b.session;
+    cards.push({
+      label: '最長の連続再生', value: fmtHoursMin(end - start), sub: fmtSpan(start, end),
+      extra: `${fmtInt(count)} 回の再生（間が10分以内なら続いているとみなす）`,
+      extraShort: `${fmtInt(count)} 回の再生`,
+    });
+  }
+  if (b.artists) cards.push({ label: '1日に最も多くのアーティスト', value: `${fmtInt(b.artists.count)} 組`, sub: fmtDateDow(b.artists.date) });
+  return cards;
 }
 
 /** 20240305 → "2024/03/05（火）" */

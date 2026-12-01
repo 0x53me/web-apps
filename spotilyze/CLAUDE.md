@@ -17,7 +17,7 @@ Spotify の拡張ストリーミング履歴(`Streaming_History_*.json`)をブ�
 - `js/compare.js`: 「期間の比較」（集計は analyze.js の `comparePeriods()`。期間 A・B は `state.compare` に持ち、上の「期間」とは別。絞り込み・しきい値は共通）
 - `js/artwork.js`: ジャケ写取得(Spotify oEmbed)。**唯一の外部通信**
 - `js/storage.js`: 「このブラウザに保存する」（IndexedDB）。前処理後のレコードを列ごとの型付き配列＋文字の一覧に詰めて保存（`pack()` / `unpack()`。年月などは `parser.js` の `timeFields()` で計算し直す）。形式を変えたら `FORMAT` を上げる
-- `js/share.js`: 共有用まとめ画像(Canvas 1080×1920)
+- `js/share.js`: 共有画像(Canvas。種類 summary/artists/tracks/bests × 形 portrait 1080×1920 / square 1080×1080。ダイアログの選択は `state.share`)
 - `sample/sample.json`: 架空のダミーデータ(曲IDも架空なので oEmbed の CORS エラーがコンソールに出るのは正常)
 
 ## 守ること
