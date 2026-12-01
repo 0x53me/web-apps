@@ -34,11 +34,11 @@
         <span class="mode-desc">落ちてくる単語を、下に着く前に打って消す</span>
         <span class="mode-best" id="best-drop"></span>
       </button>
-      <div class="mode soon" aria-disabled="true">
+      <button type="button" class="mode" id="mode-weak">
         <span class="mode-name">苦手キー練習</span>
-        <span class="mode-desc">ミスの多いキーを集中して練習</span>
-        <span class="mode-best">準備中</span>
-      </div>
+        <span class="mode-desc">ミスの多いキーがたくさん入ったお題を12問</span>
+        <span class="mode-best" id="best-weak"></span>
+      </button>
     </div>
 
     <div class="settings">
@@ -95,6 +95,29 @@
     <p class="play-foot"><button type="button" class="link btn-quit">やめる <kbd>Esc</kbd></button></p>
   </section>
 
+  <!-- 苦手キー練習 -->
+  <section id="weak" class="screen" hidden>
+    <div class="hud">
+      <div class="hud-item"><span class="hud-label">お題</span><span class="hud-num" id="wk-count">1/12</span></div>
+      <div class="hud-item"><span class="hud-label">苦手キーの正確率</span><span class="hud-num" id="wk-acc">-</span><span class="hud-unit">%</span></div>
+    </div>
+    <div class="wk-targets-row">
+      <span class="hud-label">練習するキー</span>
+      <span id="wk-targets"></span>
+    </div>
+    <p class="wk-note" id="wk-note" hidden>まだ苦手キーの記録が少ないので、打ちにくいキーで練習します。</p>
+
+    <div class="prompt" id="weak-prompt">
+      <div class="p-text" id="wk-text"></div>
+      <div class="p-kana" id="wk-kana"></div>
+      <div class="p-roma" id="wk-roma"></div>
+    </div>
+
+    <p class="hint" id="wk-hint">キーを打つとスタート(時間制限なし)</p>
+    <div class="slot"></div>
+    <p class="play-foot"><button type="button" class="link btn-quit">やめる <kbd>Esc</kbd></button></p>
+  </section>
+
   <!-- 結果 -->
   <section id="result" class="screen" hidden>
     <p class="r-mode"><span id="r-mode"></span> · <span id="r-lang"></span></p>
@@ -102,7 +125,7 @@
     <p class="r-best" id="r-best"></p>
     <dl class="r-stats" id="r-stats"></dl>
     <div class="r-keys">
-      <h2>ミスの多かったキー</h2>
+      <h2 id="r-keys-title">ミスの多かったキー</h2>
       <div id="r-keys"></div>
     </div>
     <div class="r-actions">
@@ -120,6 +143,7 @@
 <script src="js/keylog.js"></script>
 <script src="js/modes/score.js"></script>
 <script src="js/modes/drop.js"></script>
+<script src="js/modes/weak.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

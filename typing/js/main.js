@@ -11,20 +11,21 @@
   // ---------- モードの一覧 ----------
   // obj:   start(lang, 終わったときの関数) / onKey(k) / abort() を持つオブジェクト
   // screen: プレイ中に出す画面の id。best: ベスト記録のキーの頭(後ろに -ja / -en が付く)
-  // 終わったときの関数には { lang, main(大きく出す数), stats: [[名前, 値]...], topMiss } が渡される
+  // 終わったときの関数には { lang, main(大きく出す数), stats: [[名前, 値]...], topMiss: [[キー, 値]...], keysTitle?(キー欄の見出し) } が渡される
   const MODES = {
     score: { name: 'スコアアタック', obj: ScoreMode, screen: 'play', best: 'typing-score-best', unit: '打' },
     drop: { name: '単語おとし', obj: DropMode, screen: 'drop', best: 'typing-drop-best', unit: '点' },
+    weak: { name: '苦手キー練習', obj: WeakMode, screen: 'weak', best: 'typing-weak-best', unit: '%' },
   };
 
   // ---------- 状態 ----------
-  let screen = 'home';                                       // home / play / drop / result
+  let screen = 'home';                                       // home / result / 各モードの画面
   let lang = store.get('typing-lang') === 'en' ? 'en' : 'ja'; // 日本語 / 英語
   let mode = 'score';                                        // いま遊んでいる(最後に遊んだ)モード
   let resultLockUntil = 0; // 結果画面が出た直後のキーで「もう一度」にならないようにする
 
   const bestOf = (id, l) => Number(store.get(MODES[id].best + '-' + l)) || 0;
-  const isPlaying = () => screen === 'play' || screen === 'drop';
+  const isPlaying = () => Object.values(MODES).some(m => m.screen === screen);
 
   function show(name) {
     screen = name;
@@ -98,6 +99,7 @@
     $('r-best').classList.toggle('new', isBest);
     $('r-stats').innerHTML = r.stats
       .map(([label, value]) => `<div><dt>${Engine.esc(label)}</dt><dd>${Engine.esc(value)}</dd></div>`).join('');
+    $('r-keys-title').textContent = r.keysTitle || 'ミスの多かったキー';
     $('r-keys').innerHTML = r.topMiss.length
       ? r.topMiss.map(([k, n]) => `<span class="keychip"><kbd>${Engine.esc(k === ' ' ? 'Space' : k)}</kbd>${n}</span>`).join('')
       : '<span class="muted">ミスなし!</span>';

@@ -2,6 +2,7 @@
 //   Keyboard.mount(el)     … el の中にキーボードを作る
 //   Keyboard.highlight(ch) … ch(次に打つ文字)のキーを光らせる。'' なら消す
 //   Keyboard.flashMiss(ch) … ミスしたときにそのキーを赤く点滅させる
+//   Keyboard.mark(keys)    … 練習中のキーに印を付ける
 const Keyboard = (() => {
   const ROWS = [
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-'],
@@ -91,5 +92,10 @@ const Keyboard = (() => {
     el.classList.add('bad');
   }
 
-  return { mount, highlight, flashMiss };
+  // 練習中のキーに印を付ける(苦手キー練習)。[] で消す
+  function mark(keys) {
+    for (const k in keyEl) keyEl[k].classList.toggle('target', keys.includes(k));
+  }
+
+  return { mount, highlight, flashMiss, mark };
 })();

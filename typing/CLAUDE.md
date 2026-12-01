@@ -4,7 +4,7 @@
 公開: https://0x53me.github.io/web-apps/typing/
 
 ## 構成
-- `index.html`: メニュー(`#home`)・スコアアタック(`#play`)・単語おとし(`#drop`)・結果(`#result`)。`.screen` の hidden を切り替える
+- `index.html`: メニュー(`#home`)・スコアアタック(`#play`)・単語おとし(`#drop`)・苦手キー練習(`#weak`)・結果(`#result`)。`.screen` の hidden を切り替える
   - キーボード(`#keyboard`)と IME の注意(`#ime`)は1つだけで、表示する画面の `.slot` に移す
 - `css/style.css`: ライト/ダーク対応(`prefers-color-scheme`)。色は `:root` の変数
 - `js/romaji.js`: かな→ローマ字の判定。`Romaji.matcher(よみ)` / `Romaji.plain(英文)`
@@ -20,12 +20,13 @@
 - `js/keylog.js`: キーごとの正打・ミス回数を `typing-keylog` に合計。`weakest(n)` はミス率順(合計10回以上のキーだけ)
 - `js/modes/score.js`: スコアアタック(60秒、最初のキーでスタート)。最後まで遊んだときだけ KeyLog に足す
 - `js/modes/drop.js`: 単語おとし。最初のキーで「その文字から打てる、いちばん下の単語」を選んで打ち切る。下に着くとライフ -1(3つ)。8個ごとにレベルアップ(`fallTime` / `spawnInterval`)。得点 = ローマ字の長さ × レベル
+- `js/modes/weak.js`: 苦手キー練習(`#weak`)。`KeyLog.weakest` の上位5キー(お題に出てこないキー・スペースは除く。3つに満たなければ `DEFAULTS` の打ちにくいキーで埋める)を的にする。文+単語の全お題を「的キーの重み合計 ÷ √長さ」で並べ、上位36件から12問。時間制限なし。結果の数字 = 的キーの正確率(%)。結果のキー欄は `keysTitle` で見出しを変え、キー別の正確率を出す。お題とキーボード(`Keyboard.mark`)の的キーに赤い印
 - `js/main.js`: 画面切り替え・言語設定・ベスト記録・キー入力の振り分け。モードは `MODES` に1件足す(`start(lang, 終了時の関数)` / `onKey` / `abort` を持つオブジェクト。終了時に `{ lang, main, stats: [[名前, 値]], topMiss }` を渡すと結果画面が共通で出る)
 
 ## ルール
 - HTML/CSS/バニラ JS のみ。普通の `<script>`(ES Modules にしない)= ダブルクリックで開いても動く
 - 外部ライブラリなし・画像ファイルなし。効果音は Web Audio で生成
-- localStorage のキーは `typing-` で始める(`typing-lang`、`typing-score-best-ja` / `-en`、`typing-drop-best-ja` / `-en`、`typing-keylog`、設定 `typing-kbd` / `typing-sound` は '0' でオフ)。読み書きは try/catch
+- localStorage のキーは `typing-` で始める(`typing-lang`、`typing-score-best-ja` / `-en`、`typing-drop-best-ja` / `-en`、`typing-weak-best-ja` / `-en`、`typing-keylog`、設定 `typing-kbd` / `typing-sound` は '0' でオフ)。読み書きは try/catch
 - 主な処理に日本語のコメント
 - お題を足したら、表示どおりのローマ字で最後まで打てるか確認する(Node で `Romaji.matcher(よみ)` に `rest()` を流し込むと確認できる)
 
@@ -37,5 +38,5 @@
 - [x] 1. 土台:ローマ字判定・お題(日英 各50件)・スコアアタック・結果画面・ベスト記録
 - [x] 2. キーボードガイド+効果音+キー別ミスの記録(メニューに苦手キー上位8つ・記録を消すボタン)
 - [x] 3. 単語おとし(落ちてくる単語を打って消す、だんだん速く、ライフ制)
-- [ ] 4. 苦手キー練習(キー別ミス記録から、苦手キーが多いお題を優先)
+- [x] 4. 苦手キー練習(キー別ミス記録から、苦手キーが多いお題を優先)
 - [ ] 5. 仕上げ:結果シェア(`../games/share.js` の `GameShare.share(text)`)、ゲーム一覧からのリンク

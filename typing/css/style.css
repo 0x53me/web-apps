@@ -221,6 +221,14 @@ button.mode:hover { border-color: var(--accent); transform: translateY(-2px); }
 @keyframes keybad { 0%, 60% { background: var(--miss); color: #fff; } }
 .kb-label { text-align: center; color: var(--muted); font-size: 13px; margin: 10px 0 0; min-height: 1.6em; }
 
+/* ---------- 苦手キー練習 ---------- */
+.wk-targets-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 20px; }
+#wk-targets { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; }
+.wk-note { margin: -10px 0 16px; color: var(--muted); font-size: 13px; }
+.p-roma .tk { color: var(--miss); font-weight: 700; }   /* 苦手キーの文字 */
+.p-roma .done .tk, .p-roma .done { color: var(--accent); }
+.key.target { box-shadow: 0 0 0 2px var(--miss); }        /* キーボード上の練習キー */
+
 /* ---------- 単語おとし ---------- */
 .lives span { color: var(--line); }
 .lives span.on { color: var(--miss); }
